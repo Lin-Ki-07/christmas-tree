@@ -24,7 +24,7 @@ const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.12, .23, .8, 12), new T
 trunk.position.y=.4; tree.add(trunk);
 
 // Short needle clusters follow radial, drooping branches rather than a solid cone.
-const branches=360, particlesPerBranch=180, count=branches*particlesPerBranch;
+const branches=300, particlesPerBranch=170, count=branches*particlesPerBranch;
 const needlePositions=[],needleColors=[];
 const needles = new THREE.Group();
 const dummy=new THREE.Object3D(), color=new THREE.Color();
@@ -48,7 +48,7 @@ const glowContext=glowCanvas.getContext('2d'),gradient=glowContext.createRadialG
 gradient.addColorStop(0,'white');gradient.addColorStop(.25,'#ffffffaa');gradient.addColorStop(1,'#ffffff00');glowContext.fillStyle=gradient;glowContext.fillRect(0,0,64,64);
 const glowTexture=new THREE.CanvasTexture(glowCanvas);
 function makePoints(positions,size,tint){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));return new THREE.Points(geometry,new THREE.PointsMaterial({color:tint,size,map:glowTexture,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));}
-const foliage=makePoints(needlePositions,.073,0xffffff);
+const foliage=makePoints(needlePositions,.062,0xffffff);
 foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleColors,3));
 // Opaque needle cores occlude the sky while the silhouette stays granular.
 foliage.material.setValues({vertexColors:true,transparent:false,alphaTest:.29,depthWrite:true,blending:THREE.NormalBlending});
@@ -58,10 +58,22 @@ tree.add(needles);
 const spiralPositions=[];
 const spiralSamples=2400;
 for(let i=0;i<spiralSamples;i++){
-  const h=i/(spiralSamples-1), a=h*Math.PI*12, r=2.5*Math.pow(1-h,.82);
+  const h=i/(spiralSamples-1), a=h*Math.PI*12, r=2.5*Math.pow(1-h,1.05);
   spiralPositions.push(Math.sin(a)*r,.24+h*4.86,Math.cos(a)*r);
 }
 const spiral=makePoints(spiralPositions,.055,0xe2edff);scene.add(spiral);
+const garland=new THREE.Group();
+const garlandGlow=makePoints(spiralPositions,.058,0xffc783);
+garlandGlow.material.opacity=.26;
+const bulbSpacing=19;
+const bulbPositions=[];
+for(let i=0;i<spiralSamples;i+=bulbSpacing){
+  bulbPositions.push(...spiralPositions.slice(i*3,i*3+3));
+}
+const garlandBulbs=makePoints(bulbPositions,.082,0xffedc6);
+garlandBulbs.material.opacity=.83;
+garland.add(garlandGlow,garlandBulbs);
+tree.add(garland);
 const starShape=new THREE.Shape();
 for(let i=0;i<10;i++){
   const angle=Math.PI/2+i*Math.PI/5, radius=i%2===0?.23:.095;
@@ -108,11 +120,6 @@ function animateLanding(elapsed){
 }
 const basePositions=[];for(let i=0;i<900;i++){const a=i/900*Math.PI*2;basePositions.push(Math.cos(a)*2.45,.03,Math.sin(a)*2.45);}
 const baseGlow=makePoints(basePositions,.045,0xb8dfff);scene.add(baseGlow);
-for(let i=0;i<65;i++){
-  const t=i/65, a=t*Math.PI*2*5, r=(1-t)*1.9;
-  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.035,6,6),new THREE.MeshBasicMaterial({color:0xffe6a4}));
-  bulb.position.set(Math.cos(a)*r,.65+t*4,Math.sin(a)*r);tree.add(bulb);
-}
 for(let i=0;i<24;i++){
   const t=.08+Math.random()*.8,a=i*2.4,r=(1-t)*1.85;
   const ball=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),new THREE.MeshStandardMaterial({color:i%2?0xbf252d:0xd9a544,metalness:.65,roughness:.25}));
@@ -299,7 +306,13 @@ renderer.setAnimationLoop(now=>{
   }
   movingStar.quaternion.copy(camera.quaternion);
   foliage.geometry.setDrawRange(0,Math.floor(formation*count));
-  tree.children.forEach(child=>{if(child!==needles&&child!==trunk&&child!==topStar)child.visible=child.position.y<formation*5.2;});
+  const litSamples=Math.floor(formation*(spiralSamples-1))+1;
+  garland.visible=formation>0;
+  garland.scale.x=spiralDirection;
+  garlandGlow.geometry.setDrawRange(0,litSamples);
+  garlandBulbs.geometry.setDrawRange(0,Math.ceil(litSamples/bulbSpacing));
+  garlandGlow.material.opacity=.26+.035*Math.sin(seconds*1.5);
+  tree.children.forEach(child=>{if(child!==needles&&child!==trunk&&child!==topStar&&child!==garland)child.visible=child.position.y<formation*5.2;});
   topStar.visible=stage===READY&&!movingStar.visible;
   topStar.rotation.y=seconds*.35;
   topStar.scale.setScalar(1+Math.sin(seconds*3)*.09);
