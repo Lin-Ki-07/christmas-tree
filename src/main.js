@@ -20,29 +20,43 @@ scene.add(new THREE.HemisphereLight(0xb5d9ff, 0x142719, 2));
 const light = new THREE.DirectionalLight(0xffe4aa, 3);
 light.position.set(3, 7, 4); scene.add(light);
 const tree = new THREE.Group(); scene.add(tree);
-const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.12, .23, .8, 12), new THREE.MeshStandardMaterial({color:0x614332}));
-trunk.position.y=.4; tree.add(trunk);
+const trunkHeight=.96;
+const trunk = new THREE.Mesh(
+  new THREE.CylinderGeometry(.12,.21,trunkHeight,11),
+  new THREE.MeshStandardMaterial({color:0x513424,roughness:1,flatShading:true})
+);
+trunk.position.y=trunkHeight/2;
+tree.add(trunk);
 
 // Short needle clusters follow radial, drooping branches rather than a solid cone.
 const branches=300, particlesPerBranch=170, count=branches*particlesPerBranch;
 const needlePositions=[],needleColors=[];
 const needles = new THREE.Group();
-const dummy=new THREE.Object3D(), color=new THREE.Color();
+const color=new THREE.Color();
 for(let i=0;i<count;i++){
   const branch=Math.floor(i/particlesPerBranch);
-  const level=branch/branches*14, y=.55+level*.32;
+  const height=branch/(branches-1), y=.84+height*4.17;
   const angle=branch*2.39996;
-  const tier=level/14*7;
-  const branchLayer=.87+.16*Math.cos(tier*2*Math.PI);
-  const reach=Math.pow(1-level/15,.88)*2.08*branchLayer;
-  const t=Math.pow(Math.random(),.65), radius=reach*t;
-  const lateral=(Math.random()-.5)*reach*.34*(1-t);
-  const spread=(Math.random()-.5)*(.16+.12*t);
-  dummy.position.set(Math.cos(angle)*radius-Math.sin(angle)*lateral,y-.25*t+.08*Math.sin(t*6)+spread,Math.sin(angle)*radius+Math.cos(angle)*lateral);
-  dummy.rotation.set(Math.cos(angle)*.8,angle,Math.sin(angle)*.8);
-  dummy.scale.setScalar(.65+Math.random()*.8); dummy.updateMatrix();
-  needlePositions.push(...dummy.position.toArray());
-  color.setHSL(.32+Math.random()*.085,.37+Math.random()*.35,.11+Math.random()*.14+t*.07);
+  const tier=height*8+.19*Math.sin(angle);
+  const layer=.72+.24*Math.cos(tier*2*Math.PI);
+  const irregularity=.92+.12*Math.sin(branch*1.73);
+  const reach=2.45*Math.pow(1-height,.84)*layer*irregularity+.025;
+  const twig=Math.floor((i%particlesPerBranch)/17);
+  const root=.18+.15*Math.floor(twig/2);
+  const tip=Math.random();
+  const along=root+(1-root)*tip*.85;
+  const radius=reach*along;
+  const side=twig%2===0?1:-1;
+  const lateral=side*reach*(1-root)*tip*.47+(Math.random()-.5)*.11;
+  const droop=(1-height)*(-.32*along+.29*along**4);
+  const spread=(Math.random()-.5)*(.08+.12*(1-tip));
+  needlePositions.push(
+    Math.cos(angle)*radius-Math.sin(angle)*lateral,
+    y+droop+.09*tip+spread,
+    Math.sin(angle)*radius+Math.cos(angle)*lateral
+  );
+  const lightness=.10+.13*Math.random()+.075*tip+.025*layer;
+  color.setHSL(.29+Math.random()*.11,.32+Math.random()*.33,lightness);
   needleColors.push(color.r,color.g,color.b);
 }
 const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
@@ -326,6 +340,10 @@ renderer.setAnimationLoop(now=>{
   }
   movingStar.quaternion.copy(camera.quaternion);
   foliage.geometry.setDrawRange(0,Math.floor(formation*count));
+  const trunkGrowth=THREE.MathUtils.smoothstep(formation,.01,.18);
+  trunk.visible=trunkGrowth>0;
+  trunk.scale.y=trunkGrowth;
+  trunk.position.y=trunkHeight*trunkGrowth/2;
   const litSamples=Math.floor(formation*(spiralSamples-1))+1;
   garland.visible=formation>0;
   garland.scale.x=spiralDirection;
