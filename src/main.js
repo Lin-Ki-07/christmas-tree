@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import './style.css';
+import { createBackground } from './background.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setClearColor(0x000000);
 document.querySelector('#scene').append(renderer.domElement);
 const scene = new THREE.Scene();
+const backdrop=createBackground();
+renderer.autoClear=false;
 scene.fog = new THREE.FogExp2(0x061126, .025);
 const camera = new THREE.PerspectiveCamera(42, 1, .1, 100);
 camera.position.set(0, 3.7, 12);
@@ -63,9 +66,12 @@ for(let i=0;i<24;i++){
   const ball=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),new THREE.MeshStandardMaterial({color:i%2?0xbf252d:0xd9a544,metalness:.65,roughness:.25}));
   ball.position.set(Math.cos(a)*r,.6+t*4,Math.sin(a)*r); tree.add(ball);
 }
-const ground=new THREE.Mesh(new THREE.CircleGeometry(20,64),new THREE.MeshStandardMaterial({color:0x273b55,roughness:1}));
+const ground=new THREE.Mesh(new THREE.CircleGeometry(22,96),new THREE.MeshStandardMaterial({color:0x38556b,roughness:1}));
 ground.rotation.x=-Math.PI/2;scene.add(ground);
 ground.material.transparent=true;
+const snowSurface=ground.geometry.attributes.position;
+for(let i=0;i<snowSurface.count;i++){const x=snowSurface.getX(i),y=snowSurface.getY(i),r=Math.hypot(x,y);snowSurface.setZ(i,Math.min(1,r/5)*(.08*Math.sin(x*.7)+.06*Math.cos(y*.5)));}ground.geometry.computeVertexNormals();
+const snowCanvas=document.createElement('canvas');snowCanvas.width=snowCanvas.height=256;const snowContext=snowCanvas.getContext('2d');snowContext.fillStyle='#b4c7d3';snowContext.fillRect(0,0,256,256);for(let i=0;i<12000;i++){snowContext.fillStyle=Math.random()>.5?'#c6d5de':'#91aaba';snowContext.fillRect(Math.random()*256,Math.random()*256,1,1);}const snowMap=new THREE.CanvasTexture(snowCanvas);snowMap.wrapS=snowMap.wrapT=THREE.RepeatWrapping;snowMap.repeat.set(12,12);snowMap.colorSpace=THREE.SRGBColorSpace;ground.material.map=snowMap;
 const aurora=new THREE.Mesh(new THREE.PlaneGeometry(65,25),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:{value:0},fade:{value:0}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform float time;uniform float fade;void main(){float w=sin(v.x*18.+sin(v.x*9.+time*.12)*2.);float c=pow(.5+.5*sin(v.x*63.+w*2.),3.);float b=exp(-pow((v.y-.5-w*.08)/.19,2.));gl_FragColor=vec4(.025,.7,.43,c*b*.5*fade);}' }));aurora.position.set(0,9,-18);scene.add(aurora);
 const snowPositions=new Float32Array(1800*3);
 for(let i=0;i<snowPositions.length;i+=3){snowPositions[i]=(Math.random()-.5)*25;snowPositions[i+1]=Math.random()*13;snowPositions[i+2]=(Math.random()-.5)*20;}
@@ -129,7 +135,7 @@ button.onclick=async()=>{
   }catch(error){stopCamera();status.textContent=`开启失败：${error.message}。仍可用按钮查看小样。`;}
   finally{button.disabled=false;}
 };
-function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+function resize(){renderer.setSize(innerWidth,innerHeight);backdrop.resize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 addEventListener('pagehide',()=>{stopCamera();landmarker?.close();});
 let previous=performance.now(),fpsTime=previous,frames=0;
@@ -152,5 +158,7 @@ renderer.setAnimationLoop(now=>{
   tree.children.forEach(child=>{if(child!==needles&&child!==trunk&&child!==topStar)child.visible=child.position.y<formation*5.2;});topStar.visible=formation>.96;topStar.material.size=.8+Math.sin(seconds*3)*.1;tree.rotation.y+=(turn-tree.rotation.y)*(1-Math.exp(-dt*5));
   for(const gift of gifts){if(gift.group.position.y>.18||Math.abs(gift.velocity)>.05){gift.velocity-=dt*6;gift.group.position.y+=gift.velocity*dt;if(gift.group.position.y<.18){gift.group.position.y=.18;gift.velocity=Math.abs(gift.velocity)>.6?-gift.velocity*.18:0;}}}
   frames++;if(now-fpsTime>1000){document.querySelector('#metrics').textContent=`${Math.round(frames*1000/(now-fpsTime))} FPS`;fpsTime=now;frames=0;}
-  controls.update();renderer.render(scene,camera);
+  aurora.visible=false;
+  backdrop.update(seconds,world);
+  controls.update();renderer.clear();renderer.render(backdrop.scene,backdrop.camera);renderer.clearDepth();renderer.render(scene,camera);
 });
