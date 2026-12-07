@@ -24,17 +24,19 @@ const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.12, .23, .8, 12), new T
 trunk.position.y=.4; tree.add(trunk);
 
 // Short needle clusters follow radial, drooping branches rather than a solid cone.
-const count=42000;
+const branches=360, particlesPerBranch=180, count=branches*particlesPerBranch;
 const needlePositions=[],needleColors=[];
 const needles = new THREE.Group();
 const dummy=new THREE.Object3D(), color=new THREE.Color();
 for(let i=0;i<count;i++){
-  const level=Math.floor(i/180)%234/234*14, y=.55+level*.32;
-  const angle=Math.floor(i/180)*2.39996;
+  const branch=Math.floor(i/particlesPerBranch);
+  const level=branch/branches*14, y=.55+level*.32;
+  const angle=branch*2.39996;
   const reach=(1-level/15)*1.95;
   const t=Math.pow(Math.random(),.65), radius=reach*t;
   const lateral=(Math.random()-.5)*reach*.34*(1-t);
-  dummy.position.set(Math.cos(angle)*radius-Math.sin(angle)*lateral,y-.25*t+.08*Math.sin(t*6),Math.sin(angle)*radius+Math.cos(angle)*lateral);
+  const spread=(Math.random()-.5)*.29;
+  dummy.position.set(Math.cos(angle)*radius-Math.sin(angle)*lateral,y-.25*t+.08*Math.sin(t*6)+spread,Math.sin(angle)*radius+Math.cos(angle)*lateral);
   dummy.rotation.set(Math.cos(angle)*.8,angle,Math.sin(angle)*.8);
   dummy.scale.setScalar(.65+Math.random()*.8); dummy.updateMatrix();
   needlePositions.push(...dummy.position.toArray());
@@ -46,14 +48,64 @@ const glowContext=glowCanvas.getContext('2d'),gradient=glowContext.createRadialG
 gradient.addColorStop(0,'white');gradient.addColorStop(.25,'#ffffffaa');gradient.addColorStop(1,'#ffffff00');glowContext.fillStyle=gradient;glowContext.fillRect(0,0,64,64);
 const glowTexture=new THREE.CanvasTexture(glowCanvas);
 function makePoints(positions,size,tint){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));return new THREE.Points(geometry,new THREE.PointsMaterial({color:tint,size,map:glowTexture,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));}
-const foliage=makePoints(needlePositions,.035,0xffffff);foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleColors,3));foliage.material.vertexColors=true;needles.add(foliage);
+const foliage=makePoints(needlePositions,.073,0xffffff);
+foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleColors,3));
+// Opaque needle cores occlude the sky while the silhouette stays granular.
+foliage.material.setValues({vertexColors:true,transparent:false,alphaTest:.29,depthWrite:true,blending:THREE.NormalBlending});
+needles.add(foliage);
 trunk.visible=false;
 tree.add(needles);
 const spiralPositions=[];
-for(let i=0;i<2400;i++){const h=i/2399,a=h*Math.PI*12,r=2.5*Math.pow(1-h,.82);spiralPositions.push(Math.cos(a)*r,.08+h*5,Math.sin(a)*r);}
-const spiral=makePoints(spiralPositions,.045,0xe2edff);scene.add(spiral);
-const movingStar=makePoints([0,0,0],.48,0xffffff);scene.add(movingStar);
-const topStar=makePoints([0,5.1,0],.8,0xffebaa);tree.add(topStar);
+const spiralSamples=2400;
+for(let i=0;i<spiralSamples;i++){
+  const h=i/(spiralSamples-1), a=h*Math.PI*12, r=2.5*Math.pow(1-h,.82);
+  spiralPositions.push(Math.sin(a)*r,.24+h*4.86,Math.cos(a)*r);
+}
+const spiral=makePoints(spiralPositions,.055,0xe2edff);scene.add(spiral);
+const starShape=new THREE.Shape();
+for(let i=0;i<10;i++){
+  const angle=Math.PI/2+i*Math.PI/5, radius=i%2===0?.23:.095;
+  const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+  if(i===0)starShape.moveTo(x,y);else starShape.lineTo(x,y);
+}
+starShape.closePath();
+const movingStar=new THREE.Group();
+movingStar.add(new THREE.Mesh(
+  new THREE.ExtrudeGeometry(starShape,{depth:.035,bevelSize:.018,bevelThickness:.018,bevelSegments:1}),
+  new THREE.MeshStandardMaterial({color:0xd9eeff,emissive:0x648bca,emissiveIntensity:.65,roughness:.33})
+));
+movingStar.add(makePoints([0,0,0],.76,0x93caff));
+scene.add(movingStar);
+const topStar=movingStar.clone();
+topStar.position.y=5.1;
+tree.add(topStar);
+const impactTimes=[.85,1.49];
+const landingDuration=2.12;
+const ripples=impactTimes.map((time,index)=>{
+  const points=[];
+  for(let i=0;i<320;i++){
+    const angle=i/320*Math.PI*2,radius=1+(Math.random()-.5)*.12;
+    points.push(Math.cos(angle)*radius,0,Math.sin(angle)*radius);
+  }
+  const ring=makePoints(points,.035,0xbadfff);
+  ring.position.set(0,.055,2.5);
+  scene.add(ring);
+  return {ring,time,maxRadius:index===0?1.7:1.14};
+});
+function animateLanding(elapsed){
+  const contact=.24;
+  let height=contact;
+  if(elapsed<impactTimes[0]){
+    height+=5.75*(1-(elapsed/impactTimes[0])**2);
+  }else if(elapsed<impactTimes[1]){
+    const t=(elapsed-impactTimes[0])/(impactTimes[1]-impactTimes[0]);
+    height+=4*.88*t*(1-t);
+  }else{
+    const t=Math.min(1,(elapsed-impactTimes[1])/(landingDuration-impactTimes[1]));
+    height+=.42*Math.sin(t*Math.PI/2);
+  }
+  movingStar.position.set(0,height,2.5);
+}
 const basePositions=[];for(let i=0;i<900;i++){const a=i/900*Math.PI*2;basePositions.push(Math.cos(a)*2.45,.03,Math.sin(a)*2.45);}
 const baseGlow=makePoints(basePositions,.045,0xb8dfff);scene.add(baseGlow);
 for(let i=0;i<65;i++){
@@ -108,28 +160,68 @@ function setShape(shape){
   for(let y=0;y<500;y+=2)for(let x=0;x<400;x+=2)if(data[(y*400+x)*4+3]>128)samples.push([x,y]);
   for(let i=0;i<target.length;i+=3){const [x,y]=samples[Math.floor(Math.random()*samples.length)];target[i]=(x-200)/100;target[i+1]=(500-y)/100;target[i+2]=(Math.random()-.5)*.22;}
 }
-const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开天地','食指画圈，召唤圣诞树','星光正在凝聚…','张掌左右移动，让礼物落下'];
+const LANDING=6, CIRCLE=7, FORMING=8, READY=9;
+const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开天地','拇指和食指捏合，唤落星星','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','张掌左右移动，让礼物落下'];
 let stage=0,stageAt=performance.now()/1000,world=0,formation=0,turn=0;
-function enter(next){stage=next;stageAt=performance.now()/1000;path.length=0;candidate='';anchor=null;document.querySelector('#hint').textContent=hints[stage];document.querySelector('#step').textContent=`${Math.min(stage+1,7)} / 7`;if(stage>0&&stage<4)setShape(String(stage));if(stage===4)for(let i=0;i<target.length;i++)target[i]=(Math.random()-.5)*.15+(i%3===1?2.5:0);}
+function enter(next){stage=next;stageAt=performance.now()/1000;path.length=0;candidate='';anchor=null;document.querySelector('#hint').textContent=hints[stage];document.querySelector('#step').textContent=`${[1,2,3,4,5,6,6,7,7,8][stage]} / 8`;if(stage>0&&stage<4)setShape(String(stage));if(stage===4)for(let i=0;i<target.length;i++)target[i]=(Math.random()-.5)*.15+(i%3===1?2.5:0);}
 const gifts=[];let lastGift=-10;
 function dropGift(now){if(now-lastGift<1||gifts.length>=24)return;lastGift=now;const group=new THREE.Group(),a=Math.random()*Math.PI*2,r=1+Math.random()*1.6;group.position.set(Math.cos(a)*r,7,Math.sin(a)*r);group.add(new THREE.Mesh(new THREE.BoxGeometry(.35,.35,.35),new THREE.MeshStandardMaterial({color:Math.random()>.5?0xb52640:0x286f55})));const material=new THREE.MeshStandardMaterial({color:0xe9c76f,metalness:.5,roughness:.3});group.add(new THREE.Mesh(new THREE.BoxGeometry(.07,.365,.365),material));group.add(new THREE.Mesh(new THREE.BoxGeometry(.365,.365,.07),material));scene.add(group);gifts.push({group,velocity:0});}
-function advance(){if(stage<6)enter(stage+1);else if(stage===7)dropGift(performance.now()/1000);}
+function advance(){if(stage===CIRCLE)spiralDirection=1;if(stage<LANDING||stage===CIRCLE)enter(stage+1);else if(stage===READY)dropGift(performance.now()/1000);}
 document.querySelector('#next').onclick=advance;
 document.querySelector('#reset').onclick=()=>{for(const g of gifts){scene.remove(g.group);g.group.traverse(o=>{o.geometry?.dispose();});}gifts.length=0;world=formation=0;turn=0;lastGift=-10;enter(0);};
 addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();advance();}});
-let candidate='',since=0,lastSeen=0,anchor=null;const path=[];
+let candidate='',since=0,lastSeen=0,anchor=null,lastIndexPose=-Infinity,activeHand='';
+const path=[];
+function circleDirection(samples){
+  if(samples.length<7)return 0;
+  const xs=samples.map(p=>p.x),ys=samples.map(p=>p.y);
+  const width=Math.max(...xs)-Math.min(...xs),height=Math.max(...ys)-Math.min(...ys);
+  if(Math.min(width,height)<.036||Math.min(width,height)/Math.max(width,height)<.29)return 0;
+  const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
+  let sweep=0,travel=0,radius=0;
+  for(let i=1;i<samples.length;i++){
+    const a=samples[i-1],b=samples[i];
+    const ax=a.x-cx,ay=a.y-cy,bx=b.x-cx,by=b.y-cy;
+    const angle=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);
+    sweep+=angle;travel+=Math.abs(angle);radius+=Math.hypot(bx,by);
+  }
+  const first=samples[0],last=samples.at(-1);
+  const closure=Math.hypot(last.x-first.x,last.y-first.y);
+  return Math.abs(sweep)>4.35&&Math.abs(sweep)>travel*.76&&closure<1.55*radius/(samples.length-1)?Math.sign(sweep):0;
+}
+let spiralDirection=1;
 function observe(p,now){if(!p){candidate='';path.length=0;anchor=null;document.querySelector('#gesture').textContent='请将单手放入画面';return;}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),palm=dist(p[0],p[9]);const f=[8,12,16,20].map(t=>dist(p[t],p[0])>dist(p[t-2],p[0])+palm*.18);
 let pose=f.every(Boolean)?'open':f.every(v=>!v)?'fist':f.join()==='true,false,false,false'?'1':f.join()==='true,true,false,false'?'2':f.join()==='true,true,true,false'?'3':'';
-if(pose==='2'&&dist(p[4],p[5])>palm*.75)pose='3';if(now-lastSeen>.3){candidate='';path.length=0;anchor=null;}lastSeen=now;
-if(candidate!==pose){candidate=pose;since=now;}document.querySelector('#gesture').textContent=`识别：${({open:'张掌',fist:'握拳'})[pose]||pose||'未确定'}`;
-const expected=['1','2','3','fist','open'][stage];if(expected===pose&&pose&&now-since>.55&&now-stageAt>.85){advance();return;}
-if((stage===5||stage===7)&&pose==='1'){
-const tip=p[8];if(path.length&&stage===7)turn-=(tip.x-path[path.length-1].x)*7;
-path.push({x:tip.x,y:tip.y,t:now});while(path.length&&now-path[0].t>2.5)path.shift();
-if(stage===5&&path.length>16){const cx=path.reduce((s,p)=>s+p.x,0)/path.length,cy=path.reduce((s,p)=>s+p.y,0)/path.length;const rs=path.map(p=>Math.hypot(p.x-cx,p.y-cy)),r=rs.reduce((a,b)=>a+b)/rs.length;let angle=0;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i];angle+=Math.atan2((a.x-cx)*(b.y-cy)-(a.y-cy)*(b.x-cx),(a.x-cx)*(b.x-cx)+(a.y-cy)*(b.y-cy));}const error=Math.sqrt(rs.reduce((s,x)=>s+(x-r)**2,0)/rs.length);if(r>.035&&error/r<.4&&Math.abs(angle)>5.2)enter(6);}
-}else path.length=0;
-if(stage===7&&pose==='open'){if(anchor===null)anchor=p[9].x;if(Math.abs(p[9].x-anchor)>.15){dropGift(now);anchor=p[9].x;}}else anchor=null;
+if(pose==='2'&&dist(p[4],p[5])>palm*.75)pose='3';
+const pinched=dist(p[4],p[8])<palm*.35;
+if(stage===5&&pinched)pose='pinch';
+if(now-lastSeen>.35){candidate='';path.length=0;anchor=null;}lastSeen=now;
+if(candidate!==pose){candidate=pose;since=now;}
+document.querySelector('#gesture').textContent=`${activeHand==='Right'?'右手':activeHand==='Left'?'左手':'手势'}：${({open:'张掌',fist:'握拳',pinch:'捏合'})[pose]||pose||'未确定'}`;
+const expected=['1','2','3','fist','open','pinch'][stage];
+if(expected===pose&&pose&&now-since>(stage===5?.13:.55)&&now-stageAt>(stage===5?.25:.85)){advance();return;}
+if(stage===CIRCLE){
+  if(pose==='1'&&!pinched){
+    lastIndexPose=now;
+    const tip={x:p[8].x*(video.videoWidth/video.videoHeight||4/3),y:p[8].y,t:now};
+    const previousTip=path.at(-1);
+    if(!previousTip||Math.hypot(tip.x-previousTip.x,tip.y-previousTip.y)>.003){
+      path.push(tip);
+    }
+    while(path.length&&now-path[0].t>3)path.shift();
+    // Evaluate shorter windows too, so the approach to the circle can be ignored.
+    for(let start=path.length-7;start>=0;start--){
+      const direction=circleDirection(path.slice(start));
+      if(direction){spiralDirection=direction;enter(FORMING);break;}
+    }
+  }else if(now-lastIndexPose>.24)path.length=0;
+}
+if(stage===READY&&pose==='1'){
+  if(path.length)turn-=(p[8].x-path[0])*7;
+  path[0]=p[8].x;
+}else if(stage===READY)path.length=0;
+if(stage===READY&&pose==='open'){if(anchor===null)anchor=p[9].x;if(Math.abs(p[9].x-anchor)>.15){dropGift(now);anchor=p[9].x;}}else anchor=null;
 }
 enter(0);
 const video=document.querySelector('#video'), button=document.querySelector('#camera'),status=document.querySelector('#status');
@@ -141,7 +233,7 @@ button.onclick=async()=>{
   try{
     if(!landmarker){
       const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm');
-      landmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:1});
+      landmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2});
     }
     stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
     video.srcObject=stream;await video.play();enabled=true;video.classList.add('active');button.textContent='关闭摄像头';
@@ -157,18 +249,61 @@ renderer.setAnimationLoop(now=>{
   for(let i=1;i<snowPositions.length;i+=3){snowPositions[i]-=dt*.5;if(snowPositions[i]<0)snowPositions[i]=13;}
   snowGeo.attributes.position.needsUpdate=true;
   if(digits.visible){for(let i=0;i<digitPositions.length;i++)digitPositions[i]+=(target[i]-digitPositions[i])*(1-Math.exp(-dt*5));digitGeo.attributes.position.needsUpdate=true;}
-  if(enabled&&video.readyState>=2&&video.currentTime!==lastVideoTime&&now-lastDetection>65){
+  if(enabled&&video.readyState>=2&&video.currentTime!==lastVideoTime&&now-lastDetection>(stage===CIRCLE?38:65)){
     lastVideoTime=video.currentTime;lastDetection=now;
-    try{const result=landmarker.detectForVideo(video,now);observe(result.landmarks[0],now/1000);status.textContent='手势运行中 · 视频仅本地处理';}
+    try{
+      const result=landmarker.detectForVideo(video,now);
+      const right=result.handedness.findIndex(hand=>hand[0]?.categoryName==='Right');
+      const selected=right>=0?right:0;
+      const hand=result.handedness[selected]?.[0]?.categoryName??'';
+      if(hand!==activeHand){candidate='';path.length=0;anchor=null;activeHand=hand;}
+      observe(result.landmarks[selected],now/1000);
+      status.textContent='手势运行中 · 视频仅本地处理';
+    }
     catch(error){stopCamera();status.textContent=`追踪失败：${error.message}`;}
   }
   const seconds=now/1000;
   world+=((stage>=5?1:0)-world)*(1-Math.exp(-dt*.9));renderer.setClearColor(new THREE.Color(0x08162f).multiplyScalar(world));scene.fog.density=.025*world;scene.fog.color.copy(new THREE.Color(0x08162f).multiplyScalar(world));ground.visible=world>.001;ground.material.opacity=world;snow.visible=world>.01;snow.material.opacity=world*.7;aurora.material.uniforms.time.value=seconds;aurora.material.uniforms.fade.value=world;
-  formation=stage===6?Math.min(1,(seconds-stageAt)/9):stage===7?1:0;
-  tree.visible=formation>0;digits.visible=stage>0&&stage<5;baseGlow.visible=stage>=6;spiral.visible=movingStar.visible=stage===6;
-  if(stage===6){const n=Math.min(2400,Math.floor(formation*1.3*2400));spiral.geometry.setDrawRange(Math.max(0,n-900),Math.min(n,900));movingStar.position.fromArray(spiralPositions,Math.max(0,n-1)*3);if(formation>=1)enter(7);}
+  const elapsed=Math.max(0,seconds-stageAt);
+  formation=stage===FORMING?Math.min(1,elapsed/9):stage===READY?1:0;
+  tree.visible=formation>0;
+  digits.visible=stage>0&&stage<5;
+  baseGlow.visible=stage>=FORMING;
+  spiral.visible=stage===FORMING;
+  movingStar.visible=stage>=LANDING&&stage<=FORMING;
+  for(const {ring,time,maxRadius} of ripples){
+    const age=elapsed-time;
+    ring.visible=stage===LANDING&&age>=0&&age<.62;
+    if(ring.visible){
+      const progress=age/.62;
+      ring.scale.setScalar(.18+maxRadius*(1-(1-progress)**2));
+      ring.material.opacity=.88*(1-progress)**1.4;
+    }
+  }
+  if(stage===LANDING||stage===CIRCLE){
+    animateLanding(stage===LANDING?elapsed:landingDuration);
+    if(stage===LANDING&&elapsed>=landingDuration)enter(CIRCLE);
+  }else if(stage===FORMING){
+    const sample=formation*(spiralSamples-1),index=Math.floor(sample);
+    const trailLength=Math.min(index+1,860);
+    spiral.geometry.setDrawRange(index+1-trailLength,trailLength);
+    spiral.scale.x=spiralDirection;
+    movingStar.position.fromArray(spiralPositions,index*3);
+    const next=(Math.min(index+1,spiralSamples-1))*3;
+    const blend=sample-index;
+    movingStar.position.x=spiralDirection*THREE.MathUtils.lerp(movingStar.position.x,spiralPositions[next],blend);
+    movingStar.position.y=THREE.MathUtils.lerp(movingStar.position.y,spiralPositions[next+1],blend)
+      +.42*(1-THREE.MathUtils.smoothstep(formation,0,.035));
+    movingStar.position.z=THREE.MathUtils.lerp(movingStar.position.z,spiralPositions[next+2],blend);
+    if(formation>=1)enter(READY);
+  }
+  movingStar.quaternion.copy(camera.quaternion);
   foliage.geometry.setDrawRange(0,Math.floor(formation*count));
-  tree.children.forEach(child=>{if(child!==needles&&child!==trunk&&child!==topStar)child.visible=child.position.y<formation*5.2;});topStar.visible=formation>.96;topStar.material.size=.8+Math.sin(seconds*3)*.1;tree.rotation.y+=(turn-tree.rotation.y)*(1-Math.exp(-dt*5));
+  tree.children.forEach(child=>{if(child!==needles&&child!==trunk&&child!==topStar)child.visible=child.position.y<formation*5.2;});
+  topStar.visible=stage===READY&&!movingStar.visible;
+  topStar.rotation.y=seconds*.35;
+  topStar.scale.setScalar(1+Math.sin(seconds*3)*.09);
+  tree.rotation.y+=(turn-tree.rotation.y)*(1-Math.exp(-dt*5));
   for(const gift of gifts){if(gift.group.position.y>.18||Math.abs(gift.velocity)>.05){gift.velocity-=dt*6;gift.group.position.y+=gift.velocity*dt;if(gift.group.position.y<.18){gift.group.position.y=.18;gift.velocity=Math.abs(gift.velocity)>.6?-gift.velocity*.18:0;}}}
   frames++;if(now-fpsTime>1000){document.querySelector('#metrics').textContent=`${Math.round(frames*1000/(now-fpsTime))} FPS`;fpsTime=now;frames=0;}
   aurora.visible=false;
