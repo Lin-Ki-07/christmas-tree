@@ -32,15 +32,17 @@ for(let i=0;i<count;i++){
   const branch=Math.floor(i/particlesPerBranch);
   const level=branch/branches*14, y=.55+level*.32;
   const angle=branch*2.39996;
-  const reach=(1-level/15)*1.95;
+  const tier=level/14*7;
+  const branchLayer=.87+.16*Math.cos(tier*2*Math.PI);
+  const reach=Math.pow(1-level/15,.88)*2.08*branchLayer;
   const t=Math.pow(Math.random(),.65), radius=reach*t;
   const lateral=(Math.random()-.5)*reach*.34*(1-t);
-  const spread=(Math.random()-.5)*.29;
+  const spread=(Math.random()-.5)*(.16+.12*t);
   dummy.position.set(Math.cos(angle)*radius-Math.sin(angle)*lateral,y-.25*t+.08*Math.sin(t*6)+spread,Math.sin(angle)*radius+Math.cos(angle)*lateral);
   dummy.rotation.set(Math.cos(angle)*.8,angle,Math.sin(angle)*.8);
   dummy.scale.setScalar(.65+Math.random()*.8); dummy.updateMatrix();
   needlePositions.push(...dummy.position.toArray());
-  color.setHSL(.29+Math.random()*.065,.45+Math.random()*.3,.13+Math.random()*.16);
+  color.setHSL(.32+Math.random()*.085,.37+Math.random()*.35,.11+Math.random()*.14+t*.07);
   needleColors.push(color.r,color.g,color.b);
 }
 const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
@@ -64,16 +66,34 @@ for(let i=0;i<spiralSamples;i++){
 const spiral=makePoints(spiralPositions,.055,0xe2edff);scene.add(spiral);
 const garland=new THREE.Group();
 const garlandGlow=makePoints(spiralPositions,.058,0xffc783);
-garlandGlow.material.opacity=.26;
+garlandGlow.material.opacity=.52;
 const bulbSpacing=19;
 const bulbPositions=[];
 for(let i=0;i<spiralSamples;i+=bulbSpacing){
   bulbPositions.push(...spiralPositions.slice(i*3,i*3+3));
 }
-const garlandBulbs=makePoints(bulbPositions,.082,0xffedc6);
-garlandBulbs.material.opacity=.83;
+const garlandBulbs=makePoints(bulbPositions,.11,0xffedc6);
+garlandBulbs.material.opacity=1;
 garland.add(garlandGlow,garlandBulbs);
 tree.add(garland);
+const silverPositions=[];
+const silverSamples=1600, sparksPerSample=3;
+for(let i=0;i<silverSamples;i++){
+  const progress=i/(silverSamples-1);
+  const angle=progress*Math.PI*11+.65;
+  const radius=2.2*Math.pow(progress,1.18);
+  for(let spark=0;spark<sparksPerSample;spark++){
+    const scatter=spark===0?0:.08*progress+.035;
+    silverPositions.push(
+      Math.sin(angle)*radius+(Math.random()-.5)*scatter,
+      5.1-progress*4.58+(Math.random()-.5)*scatter,
+      Math.cos(angle)*radius+(Math.random()-.5)*scatter
+    );
+  }
+}
+const silverGarland=makePoints(silverPositions,.051,0xe3f3ff);
+silverGarland.material.opacity=.68;
+garland.add(silverGarland);
 const starShape=new THREE.Shape();
 for(let i=0;i<10;i++){
   const angle=Math.PI/2+i*Math.PI/5, radius=i%2===0?.23:.095;
@@ -311,7 +331,11 @@ renderer.setAnimationLoop(now=>{
   garland.scale.x=spiralDirection;
   garlandGlow.geometry.setDrawRange(0,litSamples);
   garlandBulbs.geometry.setDrawRange(0,Math.ceil(litSamples/bulbSpacing));
-  garlandGlow.material.opacity=.26+.035*Math.sin(seconds*1.5);
+  garlandGlow.material.opacity=.52+.07*Math.sin(seconds*1.5);
+  const silverProgress=stage===READY
+    ? THREE.MathUtils.smoothstep(Math.max(0,seconds-stageAt),0,3.2)
+    : 0;
+  silverGarland.geometry.setDrawRange(0,Math.floor(silverProgress*silverSamples)*sparksPerSample);
   tree.children.forEach(child=>{if(child!==needles&&child!==trunk&&child!==topStar&&child!==garland)child.visible=child.position.y<formation*5.2;});
   topStar.visible=stage===READY&&!movingStar.visible;
   topStar.rotation.y=seconds*.35;
