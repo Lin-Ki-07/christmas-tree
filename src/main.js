@@ -69,6 +69,19 @@ for(let i=0;i<24;i++){
 const ground=new THREE.Mesh(new THREE.CircleGeometry(22,96),new THREE.MeshStandardMaterial({color:0x38556b,roughness:1}));
 ground.rotation.x=-Math.PI/2;scene.add(ground);
 ground.material.transparent=true;
+// Blend the near snow into the screen-space landscape below its treeline.
+// gl_FragCoord starts at the bottom: keep mountains above 29% untouched.
+ground.material.depthWrite=false;
+const snowViewportHeight={value:1};
+ground.material.onBeforeCompile=shader=>{
+  shader.uniforms.snowViewportHeight=snowViewportHeight;
+  shader.fragmentShader='uniform float snowViewportHeight;\n'+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
+    diffuseColor.a *= 1.0 - smoothstep(0.21, 0.29, gl_FragCoord.y / snowViewportHeight);
+    if (diffuseColor.a < 0.001) discard;
+    #include <alphatest_fragment>
+  `);
+};
 const snowSurface=ground.geometry.attributes.position;
 for(let i=0;i<snowSurface.count;i++){const x=snowSurface.getX(i),y=snowSurface.getY(i),r=Math.hypot(x,y);snowSurface.setZ(i,Math.min(1,r/5)*(.08*Math.sin(x*.7)+.06*Math.cos(y*.5)));}ground.geometry.computeVertexNormals();
 const snowCanvas=document.createElement('canvas');snowCanvas.width=snowCanvas.height=256;const snowContext=snowCanvas.getContext('2d');snowContext.fillStyle='#b4c7d3';snowContext.fillRect(0,0,256,256);for(let i=0;i<12000;i++){snowContext.fillStyle=Math.random()>.5?'#c6d5de':'#91aaba';snowContext.fillRect(Math.random()*256,Math.random()*256,1,1);}const snowMap=new THREE.CanvasTexture(snowCanvas);snowMap.wrapS=snowMap.wrapT=THREE.RepeatWrapping;snowMap.repeat.set(12,12);snowMap.colorSpace=THREE.SRGBColorSpace;ground.material.map=snowMap;
@@ -135,7 +148,7 @@ button.onclick=async()=>{
   }catch(error){stopCamera();status.textContent=`开启失败：${error.message}。仍可用按钮查看小样。`;}
   finally{button.disabled=false;}
 };
-function resize(){renderer.setSize(innerWidth,innerHeight);backdrop.resize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+function resize(){renderer.setSize(innerWidth,innerHeight);snowViewportHeight.value=renderer.domElement.height;backdrop.resize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 addEventListener('pagehide',()=>{stopCamera();landmarker?.close();});
 let previous=performance.now(),fpsTime=previous,frames=0;
