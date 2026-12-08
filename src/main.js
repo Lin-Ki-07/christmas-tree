@@ -4,6 +4,7 @@ import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import './style.css';
 import { createBackground } from './background.js';
 import { createSantaFlight, santaGiftCount } from './santa.js';
+import { createSnowman, createSnowGesture } from './snowman.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -274,6 +275,14 @@ const santa=createSantaFlight(scene,makePoints,(origin,index)=>{
   makeGift(origin,landing.sub(origin).setY(0).multiplyScalar(1/fallTime));
 });
 const santaButton=document.querySelector('#santa');
+const snowman=createSnowman(scene);
+const snowGesture=createSnowGesture();
+const snowmanButton=document.querySelector('#snowman');
+const snowmanLabels=['堆雪球底座','堆雪人身体','放上雪人头','戴帽子和围巾','雪人完成'];
+const snowmanHint=document.createElement('p');
+snowmanHint.setAttribute('role','status');
+snowmanButton.after(snowmanHint);
+snowmanButton.onclick=()=>{if(stage===READY)snowman.advance(performance.now()/1000);};
 santaButton.onclick=()=>{if(stage===READY)santa.start(performance.now()/1000);};
 function advance(){if(stage===CIRCLE)spiralDirection=1;if(stage<LANDING||stage===CIRCLE)enter(stage+1);else if(stage===READY)dropGift(performance.now()/1000);}
 document.querySelector('#next').onclick=advance;
@@ -304,13 +313,21 @@ let spiralDirection=1;
 function observe(p,now){if(!p){candidate='';path.length=0;anchor=null;document.querySelector('#gesture').textContent='请将单手放入画面';return;}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),palm=dist(p[0],p[9]);const f=[8,12,16,20].map(t=>dist(p[t],p[0])>dist(p[t-2],p[0])+palm*.18);
 let pose=f.every(Boolean)?'open':f.every(v=>!v)?'fist':f.join()==='true,false,false,false'?'1':f.join()==='true,true,false,false'?'2':f.join()==='true,true,true,false'?'3':'';
-if(pose==='2'&&dist(p[4],p[5])>palm*.75)pose='3';
+const dressSnowman=stage===READY&&snowman.count===3&&pose==='2'&&dist(p[8],p[12])>palm*.38;
+if(dressSnowman)pose='dressSnowman';
+else if(pose==='2'&&dist(p[4],p[5])>palm*.75)pose='3';
 const pinched=dist(p[4],p[8])<palm*.35;
 if(stage===5&&pinched)pose='pinch';
 if(stage===READY&&pose==='1'&&dist(p[4],p[5])>palm*.73&&dist(p[4],p[8])>palm*.85)pose='santa';
 if(now-lastSeen>.35){candidate='';path.length=0;anchor=null;}lastSeen=now;
 if(candidate!==pose){candidate=pose;since=now;}
-document.querySelector('#gesture').textContent=`${activeHand==='Right'?'右手':activeHand==='Left'?'左手':'手势'}：${({open:'张掌',fist:'握拳',pinch:'捏合',santa:'召唤圣诞老人'})[pose]||pose||'未确定'}`;
+document.querySelector('#gesture').textContent=`${activeHand==='Right'?'右手':activeHand==='Left'?'左手':'手势'}：${({open:'张掌',fist:'握拳',pinch:'捏合',santa:'召唤圣诞老人',dressSnowman:'V 手势'})[pose]||pose||'未确定'}`;
+if(dressSnowman){
+  anchor=null;
+  path.length=0;
+  if(now-since>=.3)snowman.advance(now);
+  return;
+}
 const expected=['1','2','3','fist','open','pinch'][stage];
 if(expected===pose&&pose&&now-since>(stage===5?.13:.55)&&now-stageAt>(stage===5?.25:.85)){advance();return;}
 if(stage===CIRCLE){
@@ -383,7 +400,16 @@ renderer.setAnimationLoop(now=>{
       const selected=right>=0?right:0;
       const hand=result.handedness[selected]?.[0]?.categoryName??'';
       if(hand!==activeHand){candidate='';path.length=0;anchor=null;activeHand=hand;}
-      observe(result.landmarks[selected],now/1000);
+      const canBuildSnowman=stage===READY&&snowman.count<3;
+      const didScoop=canBuildSnowman&&snowGesture.update(result.landmarks,now/1000,video.videoWidth/video.videoHeight||4/3);
+      if(canBuildSnowman&&(result.landmarks.length===2||snowGesture.armed)){
+        candidate='';path.length=0;anchor=null;
+        if(didScoop)snowman.advance(now/1000);
+        document.querySelector('#gesture').textContent=result.landmarks.length===2?'已识别双手':'请让两只手都留在画面里';
+      }else{
+        snowGesture.reset();
+        observe(result.landmarks[selected],now/1000);
+      }
       status.textContent='手势运行中 · 视频仅本地处理';
     }
     catch(error){stopCamera();status.textContent=`追踪失败：${error.message}`;}
@@ -452,6 +478,16 @@ renderer.setAnimationLoop(now=>{
   starGlint.material.opacity=.08+.78*glint;
   starGlint.material.size=.85+.65*glint;
   tree.rotation.y+=(turn-tree.rotation.y)*(1-Math.exp(-dt*5));
+  if(stage!==READY&&snowman.count)snowman.reset();
+  snowmanButton.disabled=stage!==READY||snowman.count===4;
+  snowmanHint.hidden=stage!==READY;
+  const instruction=snowman.count===4?'雪人已完成':snowman.count===3?'单手比 V，保持片刻':'';
+  const snowInstruction=instruction||(snowGesture.armed?'现在把双手向内合拢':'两手入镜，先向两侧分开');
+  const snowProgress=`雪人 ${snowman.count}/4 · ${snowInstruction}${snowman.count<4?`（${snowmanLabels[snowman.count]}）`:''}`;
+  if(snowmanHint.textContent!==snowProgress)snowmanHint.textContent=snowProgress;
+  const snowmanLabel=snowmanLabels[snowman.count];
+  if(snowmanButton.textContent!==snowmanLabel)snowmanButton.textContent=snowmanLabel;
+  snowman.update(seconds);
   santaButton.disabled=stage!==READY;
   santa.update(seconds);
   for(const gift of gifts){
