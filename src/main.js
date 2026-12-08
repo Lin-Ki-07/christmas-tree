@@ -3,6 +3,7 @@ import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import './style.css';
+import { playTreeChime } from './music.js';
 import { createBackground } from './background.js';
 import { createSantaFlight, santaGiftCount } from './santa.js';
 import { createSnowman, createSnowGesture } from './snowman.js';
@@ -604,6 +605,7 @@ renderer.setAnimationLoop(now=>{
     movingStar.position.z=THREE.MathUtils.lerp(movingStar.position.z,spiralPositions[next+2],blend);
     if(formation>=1){
       enter(READY);
+      playTreeChime();
       for(const [index,x,z] of [[0,-.94,.83],[1,1.02,1.15],[2,-.54,1.52]]){
         const style=giftStyles[index];
         const gift=makeGift(new THREE.Vector3(x,style.size[1]/2+.009,z),null,style,true);

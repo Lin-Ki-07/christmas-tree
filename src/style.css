@@ -1,1 +1,34 @@
-*{box-sizing:border-box}body{margin:0;background:#061126;color:#e7eee9;font:14px/1.7 system-ui,sans-serif}#scene{position:fixed;inset:0}canvas{display:block}aside{position:absolute;left:24px;top:24px;width:290px;padding:22px;background:#091626dc;border:1px solid #ffffff20;border-radius:16px}h1{font-size:20px;margin:0 0 8px}p{color:#b4c4ce}nav{display:flex;gap:6px;margin-bottom:14px}button{border:1px solid #c8dbca40;border-radius:7px;padding:8px 12px;background:#244537;color:#eef5ea;cursor:pointer}button:disabled{opacity:.5;cursor:wait}button:focus-visible{outline:2px solid #f5d78b}small{color:#9daebc}video{display:none;width:100%;margin-top:14px;border-radius:8px;transform:scaleX(-1)}video.active{display:block}@media(max-width:600px){aside{left:12px;top:12px;width:240px;padding:14px}h1{font-size:17px}}
+* { box-sizing: border-box; }
+body { margin: 0; background: #061126; color: #f1f5f1; font: 14px/1.6 system-ui, sans-serif; }
+#scene { position: fixed; inset: 0; }
+canvas { display: block; }
+aside { position: absolute; inset: 32px auto auto 32px; width: min(255px, calc(100vw - 48px)); }
+h1 {
+  margin: 0 0 18px; color: #fff4de; font: 500 clamp(26px, 4vw, 45px)/1.15
+    "Songti SC", "Noto Serif SC", SimSun, serif;
+  letter-spacing: .13em; text-shadow: 0 2px 15px #061126;
+}
+.guide { padding: 12px 15px; background: #071523bb; border-left: 1px solid #a9d0c678; border-radius: 0 12px 12px 0; }
+p { margin: 6px 0; color: #c3d0d9; }
+#hint { color: #fff4de; font-size: 15px; }
+small, #metrics, #status { color: #adc1ce; font-size: 12px; }
+button, summary { cursor: pointer; }
+button {
+  border: 1px solid #9dc5b761; border-radius: 999px; padding: 6px 12px;
+  background: #122b37e8; color: #f4eddf; font: inherit;
+}
+button:hover:not(:disabled) { background: #24505a; }
+button:disabled { opacity: .48; cursor: default; }
+button:focus-visible, summary:focus-visible { outline: 2px solid #f5d78b; outline-offset: 3px; }
+details { margin-top: 9px; font-size: 12px; }
+details button { margin: 3px 2px 0 0; }
+video { display: none; width: min(100%, 170px); margin: 8px 0; border-radius: 8px; transform: scaleX(-1); }
+video.active { display: block; }
+.sound { position: fixed; right: 24px; bottom: 24px; display: grid; justify-items: end; gap: 4px; }
+#music-status { color: #fff4de; font-size: 12px; }
+@media (max-width: 600px) {
+  aside { inset: 14px auto auto 14px; width: min(210px, calc(100vw - 28px)); }
+  h1 { margin-bottom: 10px; }
+  .guide { padding: 8px 10px; }
+  .sound { right: 12px; bottom: 12px; }
+}
