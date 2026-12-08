@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import './style.css';
 import { createBackground } from './background.js';
+import { createSantaFlight, santaGiftCount } from './santa.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -235,17 +236,52 @@ function setShape(shape){
   for(let i=0;i<target.length;i+=3){const [x,y]=samples[Math.floor(Math.random()*samples.length)];target[i]=(x-200)/100;target[i+1]=(500-y)/100;target[i+2]=(Math.random()-.5)*.22;}
 }
 const LANDING=6, CIRCLE=7, FORMING=8, READY=9;
-const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开天地','拇指和食指捏合，唤落星星','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','张掌横扫送礼物，捏合点亮树顶星'];
+const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开天地','拇指和食指捏合，唤落星星','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','拇指和食指张开呈 L 形，召唤圣诞老人'];
 let stage=0,stageAt=performance.now()/1000,world=0,formation=0,turn=0;
 function enter(next){stage=next;stageAt=performance.now()/1000;path.length=0;candidate='';anchor=null;document.querySelector('#hint').textContent=hints[stage];document.querySelector('#step').textContent=`${[1,2,3,4,5,6,6,7,7,8][stage]} / 8`;if(stage>0&&stage<4)setShape(String(stage));if(stage===4)for(let i=0;i<target.length;i++)target[i]=(Math.random()-.5)*.15+(i%3===1?2.5:0);}
 const gifts=[];let lastGift=-10;
-function dropGift(now){if(now-lastGift<1||gifts.length>=24)return;lastGift=now;const group=new THREE.Group(),a=Math.random()*Math.PI*2,r=1+Math.random()*1.6;group.position.set(Math.cos(a)*r,7,Math.sin(a)*r);group.add(new THREE.Mesh(new THREE.BoxGeometry(.35,.35,.35),new THREE.MeshStandardMaterial({color:Math.random()>.5?0xb52640:0x286f55})));const material=new THREE.MeshStandardMaterial({color:0xe9c76f,metalness:.5,roughness:.3});group.add(new THREE.Mesh(new THREE.BoxGeometry(.07,.365,.365),material));group.add(new THREE.Mesh(new THREE.BoxGeometry(.365,.365,.07),material));scene.add(group);gifts.push({group,velocity:0});}
+function makeGift(origin, drift=null){
+  if(gifts.length>=24){
+    const old=gifts.shift().group;
+    scene.remove(old);
+    const materials=new Set();
+    old.traverse(child=>{child.geometry?.dispose();if(child.material)materials.add(child.material);});
+    materials.forEach(material=>material.dispose());
+  }
+  const group=new THREE.Group();
+  group.position.copy(origin);
+  const wrap=new THREE.MeshStandardMaterial({color:Math.random()>.5?0xb52640:0x286f55});
+  const ribbon=new THREE.MeshStandardMaterial({color:0xe9c76f,metalness:.5,roughness:.3});
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(.35,.35,.35),wrap));
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(.07,.365,.365),ribbon));
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(.365,.365,.07),ribbon));
+  scene.add(group);
+  gifts.push({group,velocity:0,drift});
+}
+function dropGift(now){
+  if(now-lastGift<1)return;
+  lastGift=now;
+  const angle=Math.random()*Math.PI*2,radius=1+Math.random()*1.6;
+  makeGift(new THREE.Vector3(Math.cos(angle)*radius,7,Math.sin(angle)*radius));
+}
+const santa=createSantaFlight(scene,makePoints,(origin,index)=>{
+  // Sample one landing per sector, with alternating distances from the trunk.
+  const sector=(index+.2+Math.random()*.6)/santaGiftCount;
+  const angle=THREE.MathUtils.lerp(-.12,Math.PI+.12,sector);
+  const radius=(index%2===0?1.25:2.17)+Math.random()*.48;
+  const landing=new THREE.Vector3(-Math.cos(angle)*radius,.18,Math.sin(angle)*radius);
+  const fallTime=Math.sqrt(2*(origin.y-landing.y)/6);
+  makeGift(origin,landing.sub(origin).setY(0).multiplyScalar(1/fallTime));
+});
+const santaButton=document.querySelector('#santa');
+santaButton.onclick=()=>{if(stage===READY)santa.start(performance.now()/1000);};
 function advance(){if(stage===CIRCLE)spiralDirection=1;if(stage<LANDING||stage===CIRCLE)enter(stage+1);else if(stage===READY)dropGift(performance.now()/1000);}
 document.querySelector('#next').onclick=advance;
-document.querySelector('#reset').onclick=()=>{for(const g of gifts){scene.remove(g.group);g.group.traverse(o=>{o.geometry?.dispose();});}gifts.length=0;world=formation=0;turn=0;lastGift=-10;enter(0);};
+document.querySelector('#reset').onclick=()=>{santa.reset();for(const g of gifts){scene.remove(g.group);g.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}gifts.length=0;world=formation=0;turn=0;lastGift=-10;enter(0);};
 addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();advance();}});
 let candidate='',since=0,lastSeen=0,anchor=null,lastIndexPose=-Infinity,activeHand='';
 let starFlash=0;
+let santaLatched=false;
 const path=[];
 function circleDirection(samples){
   if(samples.length<7)return 0;
@@ -271,9 +307,10 @@ let pose=f.every(Boolean)?'open':f.every(v=>!v)?'fist':f.join()==='true,false,fa
 if(pose==='2'&&dist(p[4],p[5])>palm*.75)pose='3';
 const pinched=dist(p[4],p[8])<palm*.35;
 if(stage===5&&pinched)pose='pinch';
+if(stage===READY&&pose==='1'&&dist(p[4],p[5])>palm*.73&&dist(p[4],p[8])>palm*.85)pose='santa';
 if(now-lastSeen>.35){candidate='';path.length=0;anchor=null;}lastSeen=now;
 if(candidate!==pose){candidate=pose;since=now;}
-document.querySelector('#gesture').textContent=`${activeHand==='Right'?'右手':activeHand==='Left'?'左手':'手势'}：${({open:'张掌',fist:'握拳',pinch:'捏合'})[pose]||pose||'未确定'}`;
+document.querySelector('#gesture').textContent=`${activeHand==='Right'?'右手':activeHand==='Left'?'左手':'手势'}：${({open:'张掌',fist:'握拳',pinch:'捏合',santa:'召唤圣诞老人'})[pose]||pose||'未确定'}`;
 const expected=['1','2','3','fist','open','pinch'][stage];
 if(expected===pose&&pose&&now-since>(stage===5?.13:.55)&&now-stageAt>(stage===5?.25:.85)){advance();return;}
 if(stage===CIRCLE){
@@ -291,6 +328,11 @@ if(stage===CIRCLE){
       if(direction){spiralDirection=direction;enter(FORMING);break;}
     }
   }else if(now-lastIndexPose>.24)path.length=0;
+}
+if(pose!=='santa')santaLatched=false;
+if(pose==='santa'&&!santaLatched&&now-since>.28){
+  santaLatched=true;
+  santa.start(now);
 }
 if(stage===READY&&pose==='1'){
   if(path.length)turn-=(p[8].x-path[0])*7;
@@ -410,7 +452,22 @@ renderer.setAnimationLoop(now=>{
   starGlint.material.opacity=.08+.78*glint;
   starGlint.material.size=.85+.65*glint;
   tree.rotation.y+=(turn-tree.rotation.y)*(1-Math.exp(-dt*5));
-  for(const gift of gifts){if(gift.group.position.y>.18||Math.abs(gift.velocity)>.05){gift.velocity-=dt*6;gift.group.position.y+=gift.velocity*dt;if(gift.group.position.y<.18){gift.group.position.y=.18;gift.velocity=Math.abs(gift.velocity)>.6?-gift.velocity*.18:0;}}}
+  santaButton.disabled=stage!==READY;
+  santa.update(seconds);
+  for(const gift of gifts){
+    if(gift.group.position.y<=.18&&Math.abs(gift.velocity)<=.05)continue;
+    gift.velocity-=dt*6;
+    gift.group.position.y+=gift.velocity*dt;
+    if(gift.drift){
+      gift.group.position.addScaledVector(gift.drift,dt);
+      gift.group.rotation.y+=dt*2;
+    }
+    if(gift.group.position.y<.18){
+      gift.group.position.y=.18;
+      gift.velocity=Math.abs(gift.velocity)>.6?-gift.velocity*.18:0;
+      gift.drift=null;
+    }
+  }
   frames++;if(now-fpsTime>1000){document.querySelector('#metrics').textContent=`${Math.round(frames*1000/(now-fpsTime))} FPS`;fpsTime=now;frames=0;}
   aurora.visible=false;
   backdrop.update(seconds,world);
