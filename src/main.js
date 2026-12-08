@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import './style.css';
@@ -38,6 +39,7 @@ tree.add(trunk);
 // Short needle clusters follow radial, drooping branches rather than a solid cone.
 const branches=300, particlesPerBranch=170, count=branches*particlesPerBranch;
 const needlePositions=[],needleColors=[];
+const ornamentAnchors=[];
 const twigPositions=[],twigColors=[],twigBranches=[];
 const needles = new THREE.Group();
 const color=new THREE.Color();
@@ -49,6 +51,11 @@ for(let i=0;i<count;i++){
   const layer=.72+.24*Math.cos(tier*2*Math.PI);
   const irregularity=.92+.12*Math.sin(branch*1.73);
   const reach=2.45*Math.pow(1-height,.84)*layer*irregularity+.025;
+  if(i%particlesPerBranch===0&&layer>.85){
+    const along=.88;
+    const droop=(1-height)*(-.32*along+.29*along**4);
+    ornamentAnchors.push(new THREE.Vector3(Math.cos(angle)*reach*along,y+droop,Math.sin(angle)*reach*along));
+  }
   const twig=Math.floor((i%particlesPerBranch)/17);
   const root=.18+.15*Math.floor(twig/2);
   const tip=Math.random();
@@ -79,7 +86,7 @@ for(let i=0;i<count;i++){
     Math.sin(angle)*radius+Math.cos(angle)*lateral
   );
   const clusterLight=.5+.5*Math.sin(branch*.53+twig*1.73);
-  const lightness=.07+.11*along+.16*clusterLight*tip+.075*clusterLight+.035*Math.random();
+  const lightness=.045+.085*along+.13*clusterLight*tip+.056*clusterLight+.028*Math.random();
   color.setHSL(.31+.1*(1-along)+.025*clusterLight,.38+.21*(1-clusterLight),lightness);
   needleColors.push(color.r,color.g,color.b);
 }
@@ -93,6 +100,25 @@ foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleCol
 // Opaque needle cores occlude the sky while the silhouette stays granular.
 foliage.material.setValues({vertexColors:true,transparent:false,alphaTest:.29,depthWrite:true,blending:THREE.NormalBlending});
 needles.add(foliage);
+// Sample the needle clusters so the lights follow the branches as the tree turns.
+const sparkleGroups=Array.from({length:7},()=>[]);
+for(let branch=0;branch<branches;branch++){
+  const clusterDensity=.5+.5*Math.sin(branch*.37);
+  const samples=7+Math.floor(clusterDensity*15);
+  for(let j=0;j<samples;j++){
+    const index=branch*particlesPerBranch+(branch*37+j*23)%particlesPerBranch;
+    const [x,y,z]=needlePositions.slice(index*3,index*3+3);
+    const spread=j===0?1.11:1.04;
+    const group=j===0?1+branch%6:0;
+    sparkleGroups[group].push(x*spread,y+.018,z*spread);
+  }
+}
+const needleSparkles=sparkleGroups.map((positions,index)=>{
+  const tint=index===0?0xfff2d8:index%2===0?0xffebba:0xe0f3ff;
+  const points=makePoints(positions,index===0?.037:.092,tint);
+  needles.add(points);
+  return {points,count:positions.length/3};
+});
 const twigGeometry=new THREE.BufferGeometry();
 twigGeometry.setAttribute('position',new THREE.Float32BufferAttribute(twigPositions,3));
 twigGeometry.setAttribute('color',new THREE.Float32BufferAttribute(twigColors,3));
@@ -114,7 +140,7 @@ const bulbPositions=[];
 for(let i=0;i<spiralSamples;i+=bulbSpacing){
   bulbPositions.push(...spiralPositions.slice(i*3,i*3+3));
 }
-const garlandBulbs=makePoints(bulbPositions,.11,0xffedc6);
+const garlandBulbs=makePoints(bulbPositions,.092,0xffefda);
 garlandBulbs.material.opacity=1;
 garland.add(garlandGlow,garlandBulbs);
 tree.add(garland);
@@ -189,10 +215,106 @@ function animateLanding(elapsed){
 }
 const basePositions=[];for(let i=0;i<900;i++){const a=i/900*Math.PI*2;basePositions.push(Math.cos(a)*2.45,.03,Math.sin(a)*2.45);}
 const baseGlow=makePoints(basePositions,.045,0xb8dfff);scene.add(baseGlow);
-for(let i=0;i<24;i++){
-  const t=.08+Math.random()*.8,a=i*2.4,r=(1-t)*1.85;
-  const ball=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),new THREE.MeshStandardMaterial({color:i%2?0xbf252d:0xd9a544,metalness:.65,roughness:.25}));
-  ball.position.set(Math.cos(a)*r,.6+t*4,Math.sin(a)*r); tree.add(ball);
+const ballGeometry=new THREE.SphereGeometry(1,16,12);
+const capGeometry=new THREE.CylinderGeometry(.016,.018,.032,10);
+const cranberry=0xff5471, champagne=0xffce86, ivory=0xffeed5;
+const ornamentBand=new THREE.TorusGeometry(1,.026,8,32);
+function dustSurface(parent,geometry,tint,count,scale=1,y=0,z=0,opacity=.72){
+  const sampler=new MeshSurfaceSampler({geometry}).build();
+  const point=new THREE.Vector3();
+  const positions=[];
+  for(let i=0;i<count;i++){
+    sampler.sample(point);
+    positions.push(point.x*scale,point.y*scale+y,point.z*scale+z);
+  }
+  const dust=makePoints(positions,.034,tint);
+  dust.material.opacity=opacity;
+  parent.add(dust);
+}
+const usedAnchors=new Set();
+for(let i=0;i<12;i++){
+  const height=1.13+i*.28;
+  const heroAngle={0:2.23,2:.87,4:1.78}[i];
+  const hero=heroAngle!==undefined;
+  const angle=heroAngle??i*2.39996;
+  const direction=new THREE.Vector3(Math.cos(angle),0,Math.sin(angle));
+  const score=point=>Math.abs(point.y-height)*3-point.clone().setY(0).normalize().dot(direction);
+  const anchor=ornamentAnchors.filter(point=>!usedAnchors.has(point)).reduce((best,point)=>score(point)<score(best)?point:best);
+  usedAnchors.add(anchor);
+  const size=hero?.128:.079+.019*(.5+.5*Math.sin(i*2.4));
+  const ornament=new THREE.Group();
+  ornament.position.copy(anchor);
+  ornament.position.x*=1.09;
+  ornament.position.z*=1.09;
+  ornament.position.y-=size+.027;
+  const tint=i===5||i===9?ivory:(hero?i===2:i%3===0)?champagne:cranberry;
+  const shell=new THREE.Mesh(ballGeometry,new THREE.MeshBasicMaterial({
+    color:tint,transparent:true,opacity:.23,depthWrite:false
+  }));
+  shell.scale.setScalar(size);
+  ornament.add(shell);
+  dustSurface(ornament,ballGeometry,tint,hero?150:85,size);
+  dustSurface(ornament,capGeometry,champagne,20,1,size+.012);
+  if(hero){
+    const band=new THREE.Group();
+    band.rotation.x=Math.PI/2;
+    dustSurface(band,ornamentBand,champagne,42,size);
+    ornament.add(band);
+    const glints=[];
+    for(let j=0;j<64;j++){
+      const angle=.3+j/63*2.15;
+      const latitude=.14+Math.random()*.45;
+      const radius=size*(1.015+Math.random()*.095);
+      glints.push(Math.cos(angle)*Math.cos(latitude)*radius,
+        Math.sin(latitude)*radius,Math.sin(angle)*Math.cos(latitude)*radius);
+    }
+    const shimmer=makePoints(glints,.022,0xffedc9);
+    shimmer.material.opacity=.65;
+    ornament.add(shimmer);
+  }
+  tree.add(ornament);
+}
+function decorativeMesh(parent,geometry,material,x,y,z){
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.position.set(x,y,z);
+  parent.add(mesh);
+  return mesh;
+}
+const bellShape=new THREE.LatheGeometry([
+  new THREE.Vector2(0,.105),new THREE.Vector2(.053,.09),
+  new THREE.Vector2(.069,-.043),new THREE.Vector2(.10,-.078),
+  new THREE.Vector2(.099,-.096),new THREE.Vector2(.075,-.096)
+],20);
+const stockingShape=new THREE.Shape();
+stockingShape.moveTo(-.05,0);
+stockingShape.lineTo(.05,0);
+stockingShape.lineTo(.052,-.138);
+stockingShape.quadraticCurveTo(.14,-.132,.13,-.194);
+stockingShape.quadraticCurveTo(.12,-.235,-.035,-.208);
+stockingShape.quadraticCurveTo(-.065,-.190,-.05,0);
+stockingShape.closePath();
+const stockingGeometry=new THREE.ExtrudeGeometry(stockingShape,{depth:.036,bevelThickness:.012,bevelSize:.012,bevelSegments:2});
+const cuffGeometry=new THREE.BoxGeometry(.132,.053,.072);
+for(const [height,angle,isBell] of [[1.56,2.5,true],[2.73,.65,true],[2.25,1.02,false],[3.48,2.2,false]]){
+  const available=ornamentAnchors.filter(point=>!usedAnchors.has(point));
+  const score=point=>Math.abs(point.y-height)*4-
+    (point.x*Math.cos(angle)+point.z*Math.sin(angle))/Math.hypot(point.x,point.z);
+  const anchor=available.reduce((best,point)=>score(point)<score(best)?point:best);
+  usedAnchors.add(anchor);
+  const decoration=new THREE.Group();
+  decoration.position.copy(anchor);
+  decoration.position.x*=1.13;
+  decoration.position.z*=1.13;
+  decoration.scale.setScalar(1.3);
+  decoration.rotation.y=Math.atan2(anchor.x,anchor.z);
+  if(isBell){
+    dustSurface(decoration,bellShape,champagne,160,1,-.12);
+    dustSurface(decoration,ballGeometry,champagne,20,.026,-.209);
+  }else{
+    dustSurface(decoration,stockingGeometry,cranberry,165,1,-.025);
+    dustSurface(decoration,cuffGeometry,ivory,45,1,-.035,.018);
+  }
+  tree.add(decoration);
 }
 const ground=new THREE.Mesh(new THREE.CircleGeometry(22,96),new THREE.MeshStandardMaterial({color:0x38556b,roughness:1}));
 ground.rotation.x=-Math.PI/2;scene.add(ground);
@@ -241,9 +363,18 @@ const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，
 let stage=0,stageAt=performance.now()/1000,world=0,formation=0,turn=0;
 function enter(next){stage=next;stageAt=performance.now()/1000;path.length=0;candidate='';anchor=null;document.querySelector('#hint').textContent=hints[stage];document.querySelector('#step').textContent=`${[1,2,3,4,5,6,6,7,7,8][stage]} / 8`;if(stage>0&&stage<4)setShape(String(stage));if(stage===4)for(let i=0;i<target.length;i++)target[i]=(Math.random()-.5)*.15+(i%3===1?2.5:0);}
 const gifts=[];let lastGift=-10;
-function makeGift(origin, drift=null){
-  if(gifts.length>=24){
-    const old=gifts.shift().group;
+const giftStyles=[
+  {size:[.45,.39,.42],paper:0xe33142,ribbon:0xffd477,pattern:'plain'},
+  {size:[.64,.24,.35],paper:0x268d59,ribbon:0xfff1d3,pattern:'stripe'},
+  {size:[.29,.27,.29],paper:0xffefcf,ribbon:0xd9283b,pattern:'plain'},
+  {size:[.37,.47,.34],paper:0xd62838,ribbon:0xfff3da,pattern:'dot'},
+  {size:[.49,.31,.38],paper:0xf6c565,ribbon:0x227447,pattern:'dot'},
+  {size:[.31,.29,.53],paper:0x32a06a,ribbon:0xf64748,pattern:'stripe'}
+];
+function makeGift(origin,drift=null,style=giftStyles[Math.floor(Math.random()*giftStyles.length)],staged=false){
+  if(!staged&&gifts.filter(gift=>!gift.staged).length>=24){
+    const [removed]=gifts.splice(gifts.findIndex(gift=>!gift.staged),1);
+    const old=removed.group;
     scene.remove(old);
     const materials=new Set();
     old.traverse(child=>{child.geometry?.dispose();if(child.material)materials.add(child.material);});
@@ -251,13 +382,36 @@ function makeGift(origin, drift=null){
   }
   const group=new THREE.Group();
   group.position.copy(origin);
-  const wrap=new THREE.MeshStandardMaterial({color:Math.random()>.5?0xb52640:0x286f55});
-  const ribbon=new THREE.MeshStandardMaterial({color:0xe9c76f,metalness:.5,roughness:.3});
-  group.add(new THREE.Mesh(new THREE.BoxGeometry(.35,.35,.35),wrap));
-  group.add(new THREE.Mesh(new THREE.BoxGeometry(.07,.365,.365),ribbon));
-  group.add(new THREE.Mesh(new THREE.BoxGeometry(.365,.365,.07),ribbon));
+  const [width,height,depth]=style.size;
+  const wrap=new THREE.MeshStandardMaterial({
+    color:style.paper,emissive:style.paper,emissiveIntensity:.12,roughness:.84
+  });
+  const ribbon=new THREE.MeshStandardMaterial({color:style.ribbon,metalness:.15,roughness:.55});
+  const ribbonWidth=Math.min(width,depth)*.12;
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),wrap));
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(ribbonWidth,height+.008,depth+.008),ribbon));
+  group.add(new THREE.Mesh(new THREE.BoxGeometry(width+.008,height+.009,ribbonWidth),ribbon));
+  for(const side of [-1,1]){
+    const loop=decorativeMesh(group,new THREE.TorusGeometry(.046,.009,6,14),ribbon,side*.041,height/2+.034,0);
+    loop.rotation.set(.4,0,side*.24);
+    loop.scale.set(1.25,.58,1);
+  }
+  if(style.pattern!=='plain'){
+    const ink=new THREE.MeshStandardMaterial({color:style.ribbon,roughness:1});
+    for(const x of [-.34,-.21,.21,.34]){
+      const mark=style.pattern==='stripe'
+        ? new THREE.PlaneGeometry(.009,height*.95)
+        : new THREE.CircleGeometry(.011,8);
+      for(const y of style.pattern==='stripe'?[0]:[-.27,0,.27]){
+        decorativeMesh(group,mark,ink,width*x,height*y,depth/2+.003);
+      }
+    }
+  }
+  group.rotation.y=origin.x*.26;
+  if(staged)group.visible=false;
   scene.add(group);
-  gifts.push({group,velocity:0,drift});
+  gifts.push({group,velocity:0,drift,staged,floor:height/2+.009});
+  return group;
 }
 function dropGift(now){
   if(now-lastGift<1)return;
@@ -270,9 +424,10 @@ const santa=createSantaFlight(scene,makePoints,(origin,index)=>{
   const sector=(index+.2+Math.random()*.6)/santaGiftCount;
   const angle=THREE.MathUtils.lerp(-.12,Math.PI+.12,sector);
   const radius=(index%2===0?1.25:2.17)+Math.random()*.48;
-  const landing=new THREE.Vector3(-Math.cos(angle)*radius,.18,Math.sin(angle)*radius);
+  const style=giftStyles[(index+Math.floor(Math.random()*giftStyles.length))%giftStyles.length];
+  const landing=new THREE.Vector3(-Math.cos(angle)*radius,style.size[1]/2+.009,Math.sin(angle)*radius);
   const fallTime=Math.sqrt(2*(origin.y-landing.y)/6);
-  makeGift(origin,landing.sub(origin).setY(0).multiplyScalar(1/fallTime));
+  makeGift(origin,landing.sub(origin).setY(0).multiplyScalar(1/fallTime),style);
 });
 const santaButton=document.querySelector('#santa');
 const snowman=createSnowman(scene);
@@ -447,10 +602,27 @@ renderer.setAnimationLoop(now=>{
     movingStar.position.y=THREE.MathUtils.lerp(movingStar.position.y,spiralPositions[next+1],blend)
       +.42*(1-THREE.MathUtils.smoothstep(formation,0,.035));
     movingStar.position.z=THREE.MathUtils.lerp(movingStar.position.z,spiralPositions[next+2],blend);
-    if(formation>=1)enter(READY);
+    if(formation>=1){
+      enter(READY);
+      for(const [index,x,z] of [[0,-.94,.83],[1,1.02,1.15],[2,-.54,1.52]]){
+        const style=giftStyles[index];
+        const gift=makeGift(new THREE.Vector3(x,style.size[1]/2+.009,z),null,style,true);
+        const shadow=new THREE.Mesh(new THREE.PlaneGeometry(style.size[0]*1.5,style.size[2]*1.5),
+          new THREE.MeshBasicMaterial({color:0x071322,alphaMap:glowTexture,transparent:true,opacity:.48,depthWrite:false}));
+        shadow.rotation.x=-Math.PI/2;
+        shadow.position.y=-style.size[1]/2;
+        shadow.renderOrder=2;
+        gift.add(shadow);
+      }
+    }
   }
   movingStar.quaternion.copy(camera.quaternion);
   foliage.geometry.setDrawRange(0,Math.floor(formation*count));
+  needleSparkles.forEach(({points,count},index)=>{
+    points.geometry.setDrawRange(0,Math.floor(formation*count));
+    const pulse=(.5+.5*Math.sin(seconds*(1.8+index*.17)+index*2.4))**5;
+    points.material.opacity=index===0?.72:.19+.75*pulse;
+  });
   const grownBranches=formation*branches;
   const visibleTwigs=twigBranches.filter(branch=>branch<grownBranches).length;
   twigGeometry.setDrawRange(0,visibleTwigs*4);
@@ -490,16 +662,25 @@ renderer.setAnimationLoop(now=>{
   snowman.update(seconds);
   santaButton.disabled=stage!==READY;
   santa.update(seconds);
+  let stagedIndex=0;
   for(const gift of gifts){
-    if(gift.group.position.y<=.18&&Math.abs(gift.velocity)<=.05)continue;
+    if(gift.staged){
+      const appear=THREE.MathUtils.smoothstep(seconds-stageAt,2.45+stagedIndex*.28,3.06+stagedIndex*.28);
+      gift.group.visible=appear>0;
+      gift.group.scale.setScalar(appear);
+      gift.group.position.y=gift.floor*appear;
+      stagedIndex++;
+      continue;
+    }
+    if(gift.group.position.y<=gift.floor&&Math.abs(gift.velocity)<=.05)continue;
     gift.velocity-=dt*6;
     gift.group.position.y+=gift.velocity*dt;
     if(gift.drift){
       gift.group.position.addScaledVector(gift.drift,dt);
       gift.group.rotation.y+=dt*2;
     }
-    if(gift.group.position.y<.18){
-      gift.group.position.y=.18;
+    if(gift.group.position.y<gift.floor){
+      gift.group.position.y=gift.floor;
       gift.velocity=Math.abs(gift.velocity)>.6?-gift.velocity*.18:0;
       gift.drift=null;
     }
