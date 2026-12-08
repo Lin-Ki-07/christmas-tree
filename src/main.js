@@ -16,14 +16,19 @@ const camera = new THREE.PerspectiveCamera(42, 1, .1, 100);
 camera.position.set(0, 3.7, 12);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 2.5, 0); controls.enableDamping = true;
+// Keep the orbit near eye level so the tree stays anchored in the landscape.
+controls.minPolarAngle = THREE.MathUtils.degToRad(76);
+controls.maxPolarAngle = THREE.MathUtils.degToRad(85);
+controls.enablePan = false;
+controls.update();
 scene.add(new THREE.HemisphereLight(0xb5d9ff, 0x142719, 2));
 const light = new THREE.DirectionalLight(0xffe4aa, 3);
 light.position.set(3, 7, 4); scene.add(light);
 const tree = new THREE.Group(); scene.add(tree);
 const trunkHeight=.96;
 const trunk = new THREE.Mesh(
-  new THREE.CylinderGeometry(.12,.21,trunkHeight,11),
-  new THREE.MeshStandardMaterial({color:0x513424,roughness:1,flatShading:true})
+  new THREE.CylinderGeometry(.065,.115,trunkHeight,11),
+  new THREE.MeshStandardMaterial({color:0x302820,roughness:1,flatShading:true})
 );
 trunk.position.y=trunkHeight/2;
 tree.add(trunk);
@@ -31,6 +36,7 @@ tree.add(trunk);
 // Short needle clusters follow radial, drooping branches rather than a solid cone.
 const branches=300, particlesPerBranch=170, count=branches*particlesPerBranch;
 const needlePositions=[],needleColors=[];
+const twigPositions=[],twigColors=[],twigBranches=[];
 const needles = new THREE.Group();
 const color=new THREE.Color();
 for(let i=0;i<count;i++){
@@ -49,14 +55,30 @@ for(let i=0;i<count;i++){
   const side=twig%2===0?1:-1;
   const lateral=side*reach*(1-root)*tip*.47+(Math.random()-.5)*.11;
   const droop=(1-height)*(-.32*along+.29*along**4);
+  if(i%particlesPerBranch===0&&branch%5===0&&height<.9){
+    const bend=reach*.35;
+    const end=reach*.61;
+    const center=new THREE.Vector3(Math.cos(angle)*bend,y-.09,Math.sin(angle)*bend);
+    const forkAngle=angle+.23*Math.cos(branch);
+    twigPositions.push(
+      Math.cos(angle)*.09,y,Math.sin(angle)*.09,...center,
+      ...center,Math.cos(forkAngle)*end,y-.12,Math.sin(forkAngle)*end
+    );
+    for(const tint of [0x28251e,0x4a4030,0x4a4030,0x302e23]){
+      color.setHex(tint);
+      twigColors.push(color.r,color.g,color.b);
+    }
+    twigBranches.push(branch);
+  }
   const spread=(Math.random()-.5)*(.08+.12*(1-tip));
   needlePositions.push(
     Math.cos(angle)*radius-Math.sin(angle)*lateral,
     y+droop+.09*tip+spread,
     Math.sin(angle)*radius+Math.cos(angle)*lateral
   );
-  const lightness=.10+.13*Math.random()+.075*tip+.025*layer;
-  color.setHSL(.29+Math.random()*.11,.32+Math.random()*.33,lightness);
+  const clusterLight=.5+.5*Math.sin(branch*.53+twig*1.73);
+  const lightness=.07+.11*along+.16*clusterLight*tip+.075*clusterLight+.035*Math.random();
+  color.setHSL(.31+.1*(1-along)+.025*clusterLight,.38+.21*(1-clusterLight),lightness);
   needleColors.push(color.r,color.g,color.b);
 }
 const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=64;
@@ -69,6 +91,10 @@ foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleCol
 // Opaque needle cores occlude the sky while the silhouette stays granular.
 foliage.material.setValues({vertexColors:true,transparent:false,alphaTest:.29,depthWrite:true,blending:THREE.NormalBlending});
 needles.add(foliage);
+const twigGeometry=new THREE.BufferGeometry();
+twigGeometry.setAttribute('position',new THREE.Float32BufferAttribute(twigPositions,3));
+twigGeometry.setAttribute('color',new THREE.Float32BufferAttribute(twigColors,3));
+needles.add(new THREE.LineSegments(twigGeometry,new THREE.LineBasicMaterial({vertexColors:true})));
 trunk.visible=false;
 tree.add(needles);
 const spiralPositions=[];
@@ -340,6 +366,9 @@ renderer.setAnimationLoop(now=>{
   }
   movingStar.quaternion.copy(camera.quaternion);
   foliage.geometry.setDrawRange(0,Math.floor(formation*count));
+  const grownBranches=formation*branches;
+  const visibleTwigs=twigBranches.filter(branch=>branch<grownBranches).length;
+  twigGeometry.setDrawRange(0,visibleTwigs*4);
   const trunkGrowth=THREE.MathUtils.smoothstep(formation,.01,.18);
   trunk.visible=trunkGrowth>0;
   trunk.scale.y=trunkGrowth;
