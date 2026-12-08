@@ -151,6 +151,9 @@ scene.add(movingStar);
 const topStar=movingStar.clone();
 topStar.position.y=5.1;
 tree.add(topStar);
+const starGlint=makePoints([0,0,0],1.2,0xd9eeff);
+starGlint.material.depthTest=false;
+topStar.add(starGlint);
 const impactTimes=[.85,1.49];
 const landingDuration=2.12;
 const ripples=impactTimes.map((time,index)=>{
@@ -160,23 +163,27 @@ const ripples=impactTimes.map((time,index)=>{
     points.push(Math.cos(angle)*radius,0,Math.sin(angle)*radius);
   }
   const ring=makePoints(points,.035,0xbadfff);
-  ring.position.set(0,.055,2.5);
+  ring.position.set(index===0?.82:0,.055,2.5);
   scene.add(ring);
   return {ring,time,maxRadius:index===0?1.7:1.14};
 });
 function animateLanding(elapsed){
   const contact=.24;
   let height=contact;
+  let x=0;
   if(elapsed<impactTimes[0]){
-    height+=5.75*(1-(elapsed/impactTimes[0])**2);
+    const t=elapsed/impactTimes[0];
+    x=THREE.MathUtils.lerp(-3.7,.82,Math.sin(t*Math.PI/2));
+    height+=4.95*(1-t*t)+.65*Math.sin(t*Math.PI);
   }else if(elapsed<impactTimes[1]){
     const t=(elapsed-impactTimes[0])/(impactTimes[1]-impactTimes[0]);
+    x=.82*(1-THREE.MathUtils.smoothstep(t,0,1));
     height+=4*.88*t*(1-t);
   }else{
     const t=Math.min(1,(elapsed-impactTimes[1])/(landingDuration-impactTimes[1]));
     height+=.42*Math.sin(t*Math.PI/2);
   }
-  movingStar.position.set(0,height,2.5);
+  movingStar.position.set(x,height,2.5);
 }
 const basePositions=[];for(let i=0;i<900;i++){const a=i/900*Math.PI*2;basePositions.push(Math.cos(a)*2.45,.03,Math.sin(a)*2.45);}
 const baseGlow=makePoints(basePositions,.045,0xb8dfff);scene.add(baseGlow);
@@ -228,7 +235,7 @@ function setShape(shape){
   for(let i=0;i<target.length;i+=3){const [x,y]=samples[Math.floor(Math.random()*samples.length)];target[i]=(x-200)/100;target[i+1]=(500-y)/100;target[i+2]=(Math.random()-.5)*.22;}
 }
 const LANDING=6, CIRCLE=7, FORMING=8, READY=9;
-const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开天地','拇指和食指捏合，唤落星星','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','张掌左右移动，让礼物落下'];
+const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开天地','拇指和食指捏合，唤落星星','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','张掌横扫送礼物，捏合点亮树顶星'];
 let stage=0,stageAt=performance.now()/1000,world=0,formation=0,turn=0;
 function enter(next){stage=next;stageAt=performance.now()/1000;path.length=0;candidate='';anchor=null;document.querySelector('#hint').textContent=hints[stage];document.querySelector('#step').textContent=`${[1,2,3,4,5,6,6,7,7,8][stage]} / 8`;if(stage>0&&stage<4)setShape(String(stage));if(stage===4)for(let i=0;i<target.length;i++)target[i]=(Math.random()-.5)*.15+(i%3===1?2.5:0);}
 const gifts=[];let lastGift=-10;
@@ -238,6 +245,7 @@ document.querySelector('#next').onclick=advance;
 document.querySelector('#reset').onclick=()=>{for(const g of gifts){scene.remove(g.group);g.group.traverse(o=>{o.geometry?.dispose();});}gifts.length=0;world=formation=0;turn=0;lastGift=-10;enter(0);};
 addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();advance();}});
 let candidate='',since=0,lastSeen=0,anchor=null,lastIndexPose=-Infinity,activeHand='';
+let starFlash=0;
 const path=[];
 function circleDirection(samples){
   if(samples.length<7)return 0;
@@ -288,7 +296,16 @@ if(stage===READY&&pose==='1'){
   if(path.length)turn-=(p[8].x-path[0])*7;
   path[0]=p[8].x;
 }else if(stage===READY)path.length=0;
-if(stage===READY&&pose==='open'){if(anchor===null)anchor=p[9].x;if(Math.abs(p[9].x-anchor)>.15){dropGift(now);anchor=p[9].x;}}else anchor=null;
+if(stage===READY&&pinched){
+  starFlash=1;
+  anchor=null;
+}else if(stage===READY&&pose==='open'){
+  if(anchor===null)anchor=p[9].x;
+  if(Math.abs(p[9].x-anchor)>.11&&now-lastGift>=1){
+    dropGift(now);
+    anchor=p[9].x;
+  }
+}else anchor=null;
 }
 enter(0);
 const video=document.querySelector('#video'), button=document.querySelector('#camera'),status=document.querySelector('#status');
@@ -387,6 +404,11 @@ renderer.setAnimationLoop(now=>{
   topStar.visible=stage===READY&&!movingStar.visible;
   topStar.rotation.y=seconds*.35;
   topStar.scale.setScalar(1+Math.sin(seconds*3)*.09);
+  starFlash=stage===READY?Math.max(0,starFlash-dt*1.8):0;
+  const twinkle=(.5+.5*Math.sin(seconds*4.3))**9;
+  const glint=Math.max(twinkle,starFlash);
+  starGlint.material.opacity=.08+.78*glint;
+  starGlint.material.size=.85+.65*glint;
   tree.rotation.y+=(turn-tree.rotation.y)*(1-Math.exp(-dt*5));
   for(const gift of gifts){if(gift.group.position.y>.18||Math.abs(gift.velocity)>.05){gift.velocity-=dt*6;gift.group.position.y+=gift.velocity*dt;if(gift.group.position.y<.18){gift.group.position.y=.18;gift.velocity=Math.abs(gift.velocity)>.6?-gift.velocity*.18:0;}}}
   frames++;if(now-fpsTime>1000){document.querySelector('#metrics').textContent=`${Math.round(frames*1000/(now-fpsTime))} FPS`;fpsTime=now;frames=0;}

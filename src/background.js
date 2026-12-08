@@ -40,6 +40,9 @@ export function createBackground(){
  c+=vec3(.017,.065,.073)*exp(-horizonDistance*horizonDistance);
  vec2 grid=vec2(uv.x*aspect,uv.y)*150.,cell=floor(grid),f=fract(grid)-.5;float seed=hash(cell);vec2 offset=vec2(hash(cell+56.),hash(cell-22.))-.5;
  float stars=step(.985,seed)*exp(-dot(f-offset*.7,f-offset*.7)*700.)*(.7+.3*sin(time*.5+seed*110.));c+=vec3(.58,.76,1.)*stars*smoothstep(.35,.65,uv.y);
+ vec2 faintOffset=f+offset*.57;
+ float faintStars=step(.951,1.-seed)*exp(-dot(faintOffset,faintOffset)*420.);
+ c+=vec3(.37,.54,.76)*faintStars*(.37+.22*sin(time*.83+seed*381.))*smoothstep(.38,.67,uv.y);
  vec2 moon=(uv-vec2(.86,.84))*vec2(aspect,1.);float r=length(moon);c+=vec3(.65,.75,.86)*(1.-smoothstep(.012,.014,r))*.7+vec3(.08,.14,.23)*exp(-r*35.);
  gl_FragColor=vec4(c*fade,1.);}
  `}));scene.add(sky);
@@ -48,20 +51,85 @@ export function createBackground(){
  // Screen-space terrain is an atmospheric backdrop; the 3D snow field handles gifts.
  terrain.material.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','gl_Position=vec4(position.xy,1.,1.);');};
  function resize(w,h){uniforms.aspect.value=w/h;terrainCanvas.width=w;terrainCanvas.height=h;const ctx=terrainCanvas.getContext('2d');let seed=8072;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};ctx.clearRect(0,0,w,h);
- const horizon=.67;
- for(let layer=0;layer<3;layer++){const base=h*(horizon+layer*.018);ctx.fillStyle=['#233e53','#193447','#112b3b'][layer];ctx.beginPath();ctx.moveTo(0,base);for(let x=-80;x<w+100;x+=70+random()*90){ctx.lineTo(x,base);ctx.lineTo(x+40,base-h*(.055+random()*.10)*(1-layer*.22));ctx.lineTo(x+100,base);}ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();}
- for(let i=0;i<190;i++){const x=random()*w,y=h*(horizon+.025+random()*.025),size=h*(.012+random()*.037);ctx.fillStyle='#0a202f';for(let j=0;j<4;j++){const t=j/4;ctx.beginPath();ctx.moveTo(x,y-size+t*size*.6);ctx.lineTo(x-size*(.13+t*.2),y-size*.45+t*size*.6);ctx.lineTo(x+size*(.13+t*.2),y-size*.45+t*size*.6);ctx.fill();}}
- const snow=ctx.createLinearGradient(0,h*horizon,0,h);
- snow.addColorStop(0,'#315256');
- snow.addColorStop(.4,'#263f51');
- snow.addColorStop(1,'#091625');
- ctx.fillStyle=snow;
- ctx.beginPath();
- ctx.moveTo(0,h*.72);
- ctx.bezierCurveTo(w*.3,h*.68,w*.7,h*.73,w,h*.70);
- ctx.lineTo(w,h);
- ctx.lineTo(0,h);
- ctx.fill();
+ const mist=ctx.createLinearGradient(0,h*.55,0,h*.74);
+ mist.addColorStop(0,'rgba(91,132,153,0)');
+ mist.addColorStop(.64,'rgba(91,132,153,.28)');
+ mist.addColorStop(1,'rgba(91,132,153,0)');
+ const snow=ctx.createLinearGradient(0,h*.64,0,h);
+ snow.addColorStop(0,'#425d70');
+ snow.addColorStop(.43,'#324c60');
+ snow.addColorStop(1,'#203449');
+
+ function snowbank(color,left,controlA,controlB,right){
+   ctx.fillStyle=color;
+   ctx.beginPath();
+   ctx.moveTo(0,h*left);
+   ctx.bezierCurveTo(w*.27,h*controlA,w*.72,h*controlB,w,h*right);
+   ctx.lineTo(w,h);
+   ctx.lineTo(0,h);
+   ctx.fill();
+ }
+ function pine(x,base,height,color){
+   const width=height*(.12+random()*.09);
+   ctx.fillStyle=color;
+   ctx.fillRect(x-width*.08,base-height*.35,width*.16,height*.35);
+   ctx.beginPath();
+   ctx.moveTo(x,base-height);
+   for(let tier=1;tier<=7;tier++){
+     const t=tier/7;
+     ctx.lineTo(x-width*t*(.72+random()*.28),base-height*(1-t*.92));
+     ctx.lineTo(x-width*t*.42,base-height*(1-t*.83));
+   }
+   for(let tier=7;tier>=1;tier--){
+     const t=tier/7;
+     ctx.lineTo(x+width*t*(.72+random()*.28),base-height*(1-t*.92));
+     ctx.lineTo(x+width*t*.42,base-height*(1-t*.83));
+   }
+   ctx.closePath();
+   ctx.fill();
+ }
+
+ function mountain(points,color){
+   ctx.fillStyle=color;
+   ctx.beginPath();
+   points.forEach(([x,y],i)=>{
+     if(i===0)ctx.moveTo(x*w,y*h);
+     else ctx.lineTo(x*w,y*h);
+   });
+   ctx.closePath();
+   ctx.fill();
+ }
+ // Pale distant ridges sit behind the crags and the treeline.
+ mountain([[0,.59],[.10,.50],[.18,.55],[.29,.43],[.38,.52],[.48,.57],[.57,.51],[.63,.55],[.74,.44],[.86,.54],[.94,.48],[1,.54],[1,.72],[0,.72]],'#39546b');
+ mountain([[.19,.56],[.29,.43],[.38,.52],[.34,.50],[.31,.52],[.285,.48],[.255,.53]],'#61798e');
+ mountain([[.63,.55],[.74,.44],[.86,.54],[.79,.51],[.77,.53],[.735,.48],[.70,.52]],'#627b90');
+ mountain([[0,.58],[.075,.54],[.155,.44],[.20,.49],[.25,.51],[.35,.60],[.47,.64],[.57,.59],[.66,.56],[.79,.455],[.86,.51],[.91,.50],[1,.59],[1,.73],[0,.73]],'#253f55');
+ mountain([[.075,.54],[.155,.44],[.144,.50],[.16,.515],[.123,.52],[.104,.55],[.09,.53]],'#7a91a5');
+ mountain([[.155,.44],[.20,.49],[.25,.51],[.278,.54],[.225,.522],[.20,.53],[.183,.506],[.16,.515],[.144,.50]],'#4f6b83');
+ mountain([[.66,.56],[.79,.455],[.77,.507],[.784,.527],[.746,.519],[.721,.548],[.697,.537]],'#8299ac');
+ mountain([[.79,.455],[.86,.51],[.91,.50],[.95,.54],[.901,.529],[.872,.546],[.83,.521],[.784,.527],[.77,.507]],'#526e87');
+
+ // The far treeline dips into the clearing. Side stands reach forward into the frame.
+ for(let i=0;i<96;i++){
+   const x=(i+random())/96;
+   const edge=Math.abs(x-.52)*2;
+   pine(x*w,h*(.69+random()*.022),h*(.025+random()*.055+edge*.055),'#294654');
+ }
+ ctx.fillStyle=mist;
+ ctx.fillRect(0,h*.55,w,h*.19);
+ snowbank(snow,.67,.72,.67,.65);
+ snowbank('#354f61',.74,.65,.83,.71);
+ snowbank('#2a4356',.8,.71,.87,.75);
+ for(const side of [0,1]){
+   for(let i=0;i<23;i++){
+     const depth=i/22;
+     const inset=(1-depth)*.21+random()*.055-.025;
+     const x=(side===0?inset:1-inset)*w;
+     const base=h*(.675+depth*.14+random()*.023);
+     const size=h*(.069+depth*.185+random()*.063);
+     pine(x,base,size,depth<.48?'#223c49':'#142d3b');
+   }
+ }
  texture.needsUpdate=true;
  }
  return {scene,camera,resize,update(time,fade){uniforms.time.value=time;uniforms.fade.value=fade;terrain.material.opacity=fade;}};
