@@ -9,14 +9,14 @@ export function createGiftReveal(openCard) {
   const button=keepsakes.querySelector('.snow-globe');
   const canvas=button.querySelector('canvas');
   let globe, wish, drag, dragged=false;
-  button.onclick=()=>{
-    if(!dragged)globe?.shake();
+  button.onclick=event=>{
+    if(!dragged||event.detail===0)globe?.shake();
     dragged=false;
   };
   button.onpointerdown=event=>{
     if(!event.isPrimary||event.button!==0)return;
     dragged=false;
-    drag={id:event.pointerId,x:event.clientX,y:event.clientY};
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp};
     button.setPointerCapture(event.pointerId);
   };
   button.onpointermove=event=>{
@@ -25,12 +25,17 @@ export function createGiftReveal(openCard) {
     const distance=Math.hypot(dx,dy);
     if(distance<3)return;
     dragged=true;
-    globe?.turn(dx);
-    if(distance>9)globe?.shake(Math.min(1.65,distance/15));
+    const seconds=Math.max(.008,(event.timeStamp-drag.time)*.001);
+    const size=button.clientWidth;
+    globe?.move(dx/size,dy/size,seconds);
     drag.x=event.clientX;
     drag.y=event.clientY;
+    drag.time=event.timeStamp;
   };
-  button.onlostpointercapture=()=>{drag=undefined;};
+  button.onlostpointercapture=()=>{
+    drag=undefined;
+    globe?.release();
+  };
   function hide(){
     keepsakes.hidden=true;
     globe?.hide();

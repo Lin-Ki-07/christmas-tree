@@ -12,7 +12,11 @@ export function createSnowGlobe(canvas) {
   camera.position.set(0, 2.65, 5.35);
   camera.lookAt(0, 1.14, 0);
   const globe = new THREE.Group();
-  scene.add(globe, new THREE.HemisphereLight(0xc4dcff, 0x443442, 2.1));
+  const pivot = new THREE.Group();
+  pivot.position.y=centerY;
+  globe.position.y=-centerY;
+  pivot.add(globe);
+  scene.add(pivot, new THREE.HemisphereLight(0xc4dcff, 0x443442, 2.1));
   const key = new THREE.DirectionalLight(0xffe4bf, 2.25);
   key.position.set(-3, 5, 4);
   scene.add(key);
@@ -150,12 +154,12 @@ export function createSnowGlobe(canvas) {
   const shell=mesh(globe,new THREE.SphereGeometry(radius,64,40,0,Math.PI*2,0,domeAngle),glass,0,centerY,0);
   shell.renderOrder=2;
 
-  const count=480;
+  const count=2400;
   const positions=new Float32Array(count*3);
   const flakes=Array.from({length:count},(_,i)=>{
     const angle=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*.91;
     positions.set([Math.cos(angle)*r,floorY+.015,Math.sin(angle)*r],i*3);
-    return {speed:.13+Math.random()*.16,phase:angle,lift:0};
+    return {fall:.24+Math.random()*.27,phase:angle,velocity:new THREE.Vector3()};
   });
   const snowGeometry=new THREE.BufferGeometry();
   snowGeometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
@@ -165,7 +169,7 @@ export function createSnowGlobe(canvas) {
       void main(){
         vec4 view=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*view;
-        gl_PointSize=clamp(11./-view.z,1.,4.);
+        gl_PointSize=clamp(13./-view.z,1.2,4.2);
       }
     `,
     fragmentShader:`
@@ -179,39 +183,71 @@ export function createSnowGlobe(canvas) {
   snowPoints.renderOrder=1;
   globe.add(snowPoints);
 
-  let swirl=0, yaw=0, last=0, frame=0, visible=false;
+  const snowFloor=floorY+.016;
+  const insideRadius=radius-.055;
+  const position=new THREE.Vector3();
+  const kick=new THREE.Vector3();
+  const inverse=new THREE.Quaternion();
+  let yaw=0, pitch=0, roll=0, agitation=0;
+  let last=0, frame=0, visible=false;
   function requestDraw() {
     if (!visible||frame) return;
     last=performance.now();
     frame=requestAnimationFrame(draw);
   }
-  function shake(power=1) {
-    swirl=Math.max(swirl,power);
-    for (const flake of flakes) flake.lift=Math.max(flake.lift,.4+Math.random()*power);
+  function stir(power, dx=0, dy=0) {
+    inverse.copy(pivot.quaternion).invert();
+    agitation=Math.min(1.4,agitation+power*.7);
+    for (const {velocity} of flakes) {
+      const spread=(Math.random()-.5)*power;
+      kick.set(dx*power+spread, (-dy*.45+.5+Math.random()*.9)*power, (Math.random()-.5)*power*1.1);
+      velocity.add(kick.applyQuaternion(inverse)).clampLength(0,2.6);
+    }
     requestDraw();
   }
+  function shake() { stir(1.1); }
   function draw(now) {
-    const dt=Math.min((now-last)*.001,.04);
+    const dt=Math.min(Math.max(0,(now-last)*.001),.07);
     last=now;
-    swirl*=Math.exp(-1.15*dt);
-    globe.rotation.y+=(yaw-globe.rotation.y)*Math.min(dt*10,1);
+    agitation*=Math.exp(-1.35*dt);
+    const follow=1-Math.exp(-dt*16);
+    pivot.rotation.x+=(pitch-pivot.rotation.x)*follow;
+    pivot.rotation.y+=(yaw-pivot.rotation.y)*follow;
+    pivot.rotation.z+=(roll-pivot.rotation.z)*follow;
+    const damping=Math.exp(-dt*1.8);
     let snowMoving=false;
     for(let i=0;i<count;i++){
       const flake=flakes[i], j=i*3;
-      const x=positions[j], z=positions[j+2];
-      const y=Math.max(floorY+.016,positions[j+1]+(flake.lift-flake.speed)*dt);
-      const maxRadius=Math.sqrt(Math.max(0,1.10**2-(y-centerY)**2));
-      const angle=Math.atan2(z,x)+(swirl*.9+.055)*dt;
-      const distance=Math.min(maxRadius,Math.hypot(x,z)+Math.sin(now*.001+flake.phase)*swirl*dt*.16);
-      positions[j]=Math.cos(angle)*distance;
-      positions[j+1]=Math.min(y,centerY+1.08);
-      positions[j+2]=Math.sin(angle)*distance;
-      flake.lift*=Math.exp(-.95*dt);
-      snowMoving ||= positions[j+1]>floorY+.0161||flake.lift>flake.speed;
+      const {velocity,fall,phase}=flake;
+      position.fromArray(positions,j);
+      const airborne=position.y>snowFloor+.0001||velocity.y>0;
+      if(airborne){
+        const eddy=agitation*dt;
+        velocity.x=velocity.x*damping+Math.sin(now*.003+phase)*eddy;
+        velocity.z=velocity.z*damping+Math.cos(now*.002+phase)*eddy;
+        velocity.y=-fall+(velocity.y+fall)*damping;
+        position.addScaledVector(velocity,dt);
+      }
+      position.y=Math.max(snowFloor,position.y);
+      position.y-=centerY;
+      if(position.lengthSq()>insideRadius**2){
+        position.setLength(insideRadius);
+        const outward=velocity.dot(position)/(insideRadius**2);
+        if(outward>0)velocity.addScaledVector(position,-1.25*outward);
+      }
+      position.y+=centerY;
+      if(position.y<=snowFloor+.0001){
+        position.y=snowFloor;
+        velocity.set(0,0,0);
+      }else{
+        snowMoving=true;
+      }
+      position.toArray(positions,j);
     }
     snowGeometry.attributes.position.needsUpdate=true;
     renderer.render(scene,camera);
-    frame=snowMoving||Math.abs(yaw-globe.rotation.y)>.001?requestAnimationFrame(draw):0;
+    const rotating=Math.abs(yaw-pivot.rotation.y)+Math.abs(pitch-pivot.rotation.x)+Math.abs(roll-pivot.rotation.z)>.001;
+    frame=snowMoving||rotating?requestAnimationFrame(draw):0;
   }
   function resize() {
     if(!visible)return;
@@ -225,10 +261,20 @@ export function createSnowGlobe(canvas) {
     show(){
       visible=true;
       resize();
-      shake(1.25);
+      shake();
     },
-    hide(){visible=false;cancelAnimationFrame(frame);frame=0;},
+    hide(){visible=false;cancelAnimationFrame(frame);frame=0;pitch=0;roll=0;},
     shake,
-    turn(delta){yaw+=delta*.012;requestDraw();}
+    move(dx,dy,seconds){
+      yaw+=dx*3.2;
+      pitch=THREE.MathUtils.clamp(pitch+dy*2.5,-.44,.44);
+      roll=THREE.MathUtils.clamp(roll-dx*1.3,-.28,.28);
+      const distance=Math.hypot(dx,dy);
+      const speed=distance/seconds;
+      const power=Math.min(.55,distance*5)*Math.min(1,Math.max(0,speed-.28));
+      if(power>.015)stir(power,-dx/distance,-dy/distance);
+      requestDraw();
+    },
+    release(){pitch=0;roll=0;requestDraw();}
   };
 }
