@@ -409,6 +409,7 @@ let openedCount=0;
 let activeGift=null;
 const reducedGiftMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function finishGiftInspection(){
+  revealGift.hide();
   if(!activeGift)return;
   const {gift,position,rotation}=activeGift;
   gift.group.position.copy(position);
@@ -434,7 +435,6 @@ function finishGiftInspection(){
   });
   activeGift=null;
   controls.enabled=true;
-  revealGift.hide();
 }
 function unwrap(gift){
   if(stage!==READY||activeGift||!gift||!canUnwrap(gift))return;
@@ -487,6 +487,7 @@ function updateGiftInspection(now){
     if(progress===1&&gift.opened===undefined){
       const wish=wishes[openedCount%wishes.length];
       completeUnwrap(gift,wish);
+      finishGiftInspection();
       revealGift.show(wish);
     }
   }

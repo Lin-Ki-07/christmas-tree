@@ -6,11 +6,14 @@
   text-shadow: 0 4px 18px #071421; animation: greeting-reveal 2.4s ease both;
 }
 @keyframes greeting-reveal { from { clip-path: inset(0 100% 0 0); opacity: .2; } to { clip-path: inset(0); opacity: 1; } }
-.reveal-keepsakes { position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%); z-index: 2; }
-.reveal-keepsakes:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 20px; }
-.snow-globe { width: min(220px,65vw); aspect-ratio: 1; overflow: hidden; padding: 0; touch-action: none;
-  background: radial-gradient(circle at 29% 22%,#d5f6ff93,#3c7684 33%,#0f354d 72%); border: 3px solid #c9e3e4; }
-.snow-globe canvas { width: 100%; pointer-events: none; }
+.reveal-keepsakes { position: fixed; left: 50%; bottom: 11vh; transform: translateX(-50%); z-index: 2; }
+.reveal-keepsakes:not([hidden]) { display: flex; align-items: end; gap: clamp(6px,2vw,18px); }
+button.snow-globe, button.snow-globe:hover:not(:disabled) {
+  width: min(350px,69vw,52vh); aspect-ratio: 1; padding: 0; touch-action: none;
+  background: transparent; border: 0; cursor: grab;
+}
+button.snow-globe:active { cursor: grabbing; }
+.snow-globe canvas { width: 100%; height: 100%; pointer-events: none; }
 .reveal-card { border-radius: 6px; padding: 9px 15px; background: #a92f43; font-size: 24px; }
 @media (prefers-reduced-motion: reduce) {
   .scene-greeting { animation-duration: .01s; }

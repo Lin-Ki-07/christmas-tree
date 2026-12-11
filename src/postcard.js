@@ -14,7 +14,7 @@ function printArtwork(ctx, red) {
     ctx.strokeRect(41,41,638,878);
   }
   ctx.fillStyle=red?'#dfe9eb':'#659387';
-  ctx.beginPath();ctx.ellipse(360,576,219,22,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(360,576,219,22,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#684634';ctx.fillRect(350,536,20,39);
   for(let i=0;i<1650;i++){
     const t=random(),side=random()*2-1;
