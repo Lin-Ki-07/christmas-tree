@@ -1,5 +1,59 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>圣诞树 · 技术小样</title></head>
-<body><main id="scene"></main><aside aria-label="手势引导"><h1>星雪之间</h1><section class="guide"><small id="step"></small><p id="hint" aria-live="polite"></p><p id="gesture">单手面向摄像头</p><button id="camera">开启摄像头</button><p id="status" role="status">摄像头未开启</p><video id="video" autoplay playsinline muted></video><button id="snowman" disabled>堆雪人</button><details><summary>键鼠演示</summary><p>点击下一步或按空格模拟当前手势。成树后再次点击落下礼物。</p><button id="next">演示下一步</button><button id="santa" disabled>召唤圣诞老人</button><button id="reset">重新开始</button><p>拖动观察 · 滚轮缩放</p></details><p id="metrics"></p></section></aside><div class="sound"><button id="music" type="button" aria-pressed="false">开启音乐</button><span id="music-status" role="status"></span></div><script type="module" src="/src/main.js"></script></body>
+<body>
+  <main id="scene"></main>
+  <header class="scene-header">
+    <p id="hint" aria-label="下一步" aria-live="polite"></p>
+    <nav class="scene-nav" aria-label="场景导航">
+      <details class="help">
+        <summary lang="en">Help</summary>
+        <section class="help-panel" aria-label="操作指引">
+          <h2>操作指引</h2>
+          <ol>
+            <li>依次比出 1、2、3，唤醒星尘。</li>
+            <li>握拳聚拢星尘，张开手掌展开雪景。</li>
+            <li>拇指与食指捏合，唤落星星。</li>
+            <li>松开拇指，用食指画圈成树。</li>
+          </ol>
+          <p>成树后，比出 L 形召唤圣诞老人。双手向两侧分开堆雪人，点击树下礼盒拆礼物。</p>
+          <div class="help-demo">
+            <h3>键鼠演示</h3>
+            <p>按空格或点击「下一步」模拟手势，成树后再次操作会落下礼物。拖动观察，滚轮缩放。</p>
+            <div class="help-actions">
+              <button id="next" type="button">下一步</button>
+              <button id="santa" type="button" disabled>召唤圣诞老人</button>
+              <button id="snowman" type="button" disabled>堆雪人</button>
+              <button id="reset" type="button">重新开始</button>
+            </div>
+          </div>
+        </section>
+      </details>
+    </nav>
+    <p id="status" role="status"></p>
+  </header>
+  <section class="camera-controls" aria-label="摄像头">
+    <div class="camera-actions">
+      <button id="camera" type="button" lang="en" title="Connect camera">Disconnected</button>
+      <button id="preview-toggle" type="button" aria-label="展开摄像头预览" aria-expanded="false" aria-controls="camera-preview" hidden>
+        <span class="preview-icon" aria-hidden="true"></span>
+      </button>
+    </div>
+    <section id="camera-preview" aria-label="摄像头预览" hidden>
+      <video id="video" autoplay playsinline muted></video>
+      <p id="gesture">单手面向摄像头</p>
+    </section>
+  </section>
+  <footer class="scene-footer" aria-label="场景操作">
+    <section class="gift-toolbar" aria-label="礼物与贺卡" hidden>
+      <button type="button" id="unwrap">拆礼物</button>
+      <button type="button" id="write-card">写贺卡</button>
+    </section>
+    <div class="sound">
+      <button id="music" type="button" aria-pressed="false">开启音乐</button>
+      <span id="music-status" role="status"></span>
+    </div>
+  </footer>
+  <script type="module" src="/src/main.js"></script>
+</body>
 </html>

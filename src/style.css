@@ -21,16 +21,8 @@ button.snow-globe:active { cursor: grabbing; }
 body { margin: 0; background: #061126; color: #f1f5f1; font: 14px/1.6 system-ui, sans-serif; }
 #scene { position: fixed; inset: 0; }
 canvas { display: block; }
-aside { position: absolute; inset: 32px auto auto 32px; width: min(255px, calc(100vw - 48px)); }
-h1 {
-  margin: 0 0 18px; color: #fff4de; font: 500 clamp(26px, 4vw, 45px)/1.15
-    "Songti SC", "Noto Serif SC", SimSun, serif;
-  letter-spacing: .13em; text-shadow: 0 2px 15px #061126;
-}
-.guide { padding: 12px 15px; background: #071523bb; border-left: 1px solid #a9d0c678; border-radius: 0 12px 12px 0; }
 p { margin: 6px 0; color: #c3d0d9; }
-#hint { color: #fff4de; font-size: 15px; }
-small, #metrics, #status { color: #adc1ce; font-size: 12px; }
+small { color: #adc1ce; font-size: 12px; }
 button, summary { cursor: pointer; }
 button {
   border: 1px solid #9dc5b761; border-radius: 999px; padding: 6px 12px;
@@ -39,14 +31,75 @@ button {
 button:hover:not(:disabled) { background: #24505a; }
 button:disabled { opacity: .48; cursor: default; }
 button:focus-visible, summary:focus-visible { outline: 2px solid #f5d78b; outline-offset: 3px; }
-details { margin-top: 9px; font-size: 12px; }
-details button { margin: 3px 2px 0 0; }
-video { display: none; width: min(100%, 170px); margin: 8px 0; border-radius: 8px; transform: scaleX(-1); }
-video.active { display: block; }
-.sound { position: fixed; right: 24px; bottom: 24px; display: grid; justify-items: end; gap: 4px; }
+.scene-header, .scene-footer {
+  --edge: clamp(16px, 3vw, 42px);
+  position: fixed; inset-inline: var(--edge);
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  pointer-events: none;
+}
+.scene-header { top: max(16px, env(safe-area-inset-top)); z-index: 4; }
+.scene-footer { bottom: max(14px, env(safe-area-inset-bottom)); z-index: 1; align-items: end; }
+#hint {
+  margin: 0; min-height: 44px; align-content: center; padding-inline-start: 12px;
+  border-inline-start: 1px solid #d0d9d885;
+  color: #fff4de; font-size: clamp(12px, 1.4vw, 15px); text-shadow: 0 1px 8px #020711;
+}
+.scene-nav, .gift-toolbar:not([hidden]), .help-actions { display: flex; flex-wrap: wrap; gap: 4px clamp(10px, 2vw, 27px); }
+.scene-nav { flex-wrap: nowrap; }
+.scene-header :is(button, summary), .scene-footer button, .camera-controls button {
+  pointer-events: auto; display: inline-flex; align-items: center; min-height: 44px;
+  padding: 5px 0; border: 0; border-radius: 0; background: transparent;
+  color: #f3f0e6; font-size: 12px; letter-spacing: .08em; white-space: nowrap;
+  text-shadow: 0 1px 6px #020711;
+}
+.scene-header button:hover:not(:disabled), .scene-footer button:hover:not(:disabled),
+.camera-controls button:hover:not(:disabled), .help summary:hover {
+  color: #ffe2a5; background: transparent; text-decoration: underline; text-underline-offset: 5px;
+}
+.scene-nav summary { border-bottom: 1px solid #d0d9d86b; }
+.camera-actions { display: flex; align-items: center; gap: 6px; }
+#camera { gap: 7px; }
+#camera::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: #ff8e8e; box-shadow: 0 0 7px #ff8e8e4d;
+}
+#camera[data-connected]::before { background: #95e8b4; box-shadow: 0 0 7px #95e8b44d; }
+#preview-toggle[hidden] { display: none; }
+#preview-toggle { width: 36px; justify-content: center; color: #c3d0d9; }
+#preview-toggle[aria-expanded="true"] { color: #ffe2a5; }
+.preview-icon { width: 15px; height: 11px; border: 1px solid currentColor; border-radius: 2px; display: grid; place-items: center; }
+.preview-icon::before { content: ''; width: 4px; height: 4px; border: 1px solid currentColor; border-radius: 50%; }
+.help summary { list-style: none; gap: 8px; }
+.help summary::-webkit-details-marker { display: none; }
+.help summary::after { content: '+'; }
+.help[open] summary::after { content: '−'; }
+.help-panel {
+  pointer-events: auto; position: absolute; inset: 55px 0 auto auto;
+  width: min(360px, 100%); max-height: calc(100dvh - 90px); overflow: auto;
+  padding: 18px 20px; border: 1px solid #d0d9d84a;
+  background: #081521f5; box-shadow: 0 12px 28px #0207116b;
+  color: #e9ede9; font-size: 13px;
+}
+.help-panel h2 { margin: 0; font-size: 15px; }
+.help-panel h3 { margin: 0; font-size: 13px; }
+.help-panel ol { margin: 12px 0; padding-inline-start: 20px; }
+.help-panel li + li { margin-top: 4px; }
+.help-demo { border-top: 1px solid #d0d9d84a; margin-top: 14px; padding-top: 12px; }
+.help-actions button { min-height: 36px; }
+#status { position: absolute; top: 48px; right: 0; max-width: min(300px, 100%); font-size: 12px; text-shadow: 0 1px 6px #020711; }
+.scene-header:has(.help[open]) #status { top: 100%; left: 0; right: auto; }
+.camera-controls {
+  position: fixed; top: max(72px, calc(env(safe-area-inset-top) + 56px)); left: clamp(16px, 3vw, 42px); z-index: 3;
+}
+#camera-preview {
+  width: min(200px, 48vw); padding: 6px; border: 1px solid #d0d9d84a; background: #081521f5;
+}
+#camera-preview video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; transform: scaleX(-1); }
+#gesture { margin: 4px 3px 0; font-size: 12px; }
+.gift-toolbar button + button { padding-inline-start: 14px; position: relative; }
+.gift-toolbar button + button::before { content: ''; position: absolute; left: 0; height: 12px; border-left: 1px solid #d0d9d86b; }
+.sound { margin-inline-start: auto; display: grid; justify-items: end; }
 #music-status { color: #fff4de; font-size: 12px; }
-.gift-toolbar { position: fixed; bottom: 24px; left: 24px; max-width: min(60vw, 360px); }
-.gift-toolbar p { color: #fff4de; text-shadow: 0 1px 5px #061126; }
 .postcard { width: min(560px, 94vw); max-height: 90vh; color: #fff4de; background: #102637; border: 1px solid #a3b8bb; border-radius: 16px; }
 .postcard::backdrop { background: #06111bc9; }
 .postcard label { display: grid; gap: 3px; margin: 8px 0; }
@@ -126,10 +179,4 @@ video.active { display: block; }
 @keyframes paper-sparks { from { opacity: .95; transform: translateY(8%); } to { opacity: 0; transform: translateY(-8%); } }
 @media (prefers-reduced-motion: reduce) {
   .popup-card *, .paper-scene::after { transition-duration: 0s; transition-delay: 0s; animation-duration: .01s; }
-}
-@media (max-width: 600px) {
-  aside { inset: 14px auto auto 14px; width: min(210px, calc(100vw - 28px)); }
-  h1 { margin-bottom: 10px; }
-  .guide { padding: 8px 10px; }
-  .sound { right: 12px; bottom: 12px; }
 }

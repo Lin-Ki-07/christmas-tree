@@ -375,21 +375,17 @@ function setShape(shape){
 const LANDING=6, CIRCLE=7, FORMING=8, READY=9;
 const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开天地','拇指和食指捏合，唤落星星','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','拇指和食指张开呈 L 形，召唤圣诞老人'];
 let stage=0,stageAt=performance.now()/1000,world=0,formation=0,turn=0;
-function enter(next){stage=next;stageAt=performance.now()/1000;path.length=0;candidate='';anchor=null;document.querySelector('#hint').textContent=hints[stage];document.querySelector('#step').textContent=`${[1,2,3,4,5,6,6,7,7,8][stage]} / 8`;if(stage>0&&stage<4)setShape(String(stage));if(stage===4)for(let i=0;i<target.length;i++)target[i]=(Math.random()-.5)*.15+(i%3===1?2.5:0);}
+function enter(next){stage=next;stageAt=performance.now()/1000;path.length=0;candidate='';anchor=null;document.querySelector('#hint').textContent=hints[stage];if(stage>0&&stage<4)setShape(String(stage));if(stage===4)for(let i=0;i<target.length;i++)target[i]=(Math.random()-.5)*.15+(i%3===1?2.5:0);}
 const gifts=[];let lastGift=-10;
 const plush=createPlush(scene,makePoints);
-const giftToolbar=document.createElement('section');
-giftToolbar.className='gift-toolbar';
-giftToolbar.hidden=true;
-giftToolbar.innerHTML='<button type="button">拆礼物</button> <button type="button">写贺卡</button><p role="status"></p>';
-document.body.append(giftToolbar);
+const giftToolbar=document.querySelector('.gift-toolbar');
 const greeting=document.createElement('p');
 greeting.className='scene-greeting';
 greeting.textContent='Merry Christmas';
 greeting.hidden=true;
 document.body.append(greeting);
-const [unwrapButton,cardButton]=giftToolbar.querySelectorAll('button');
-const giftMessage=giftToolbar.querySelector('p');
+const unwrapButton=document.querySelector('#unwrap'), cardButton=document.querySelector('#write-card');
+let giftWish;
 const showPostcard=createPostcard(()=>{
   renderScene();
   const snapshot=document.createElement('canvas');
@@ -398,7 +394,7 @@ const showPostcard=createPostcard(()=>{
   snapshot.getContext('2d').drawImage(renderer.domElement,0,0);
   return snapshot;
 });
-cardButton.onclick=()=>showPostcard(giftMessage.dataset.wish);
+cardButton.onclick=()=>showPostcard(giftWish);
 const revealGift=createGiftReveal(wish=>showPostcard(wish,true));
 function canUnwrap(gift){
   return gift.opened===undefined&&gift.group.visible&&gift.group.scale.x>.98
@@ -495,7 +491,7 @@ function updateGiftInspection(now){
 function completeUnwrap(gift,wish){
   gift.opened=performance.now()/1000;
   openedCount++;
-  giftMessage.dataset.wish=wish;
+  giftWish=wish;
   const sparks=[];
   for(let i=0;i<95;i++){
     const angle=Math.random()*Math.PI*2,r=.08+Math.random()*.38;
@@ -715,8 +711,16 @@ function circleDirection(samples){
 }
 let spiralDirection=1;
 function observe(p,now){if(!p){candidate='';path.length=0;anchor=null;document.querySelector('#gesture').textContent='请将单手放入画面';return;}
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),palm=dist(p[0],p[9]);const f=[8,12,16,20].map(t=>dist(p[t],p[0])>dist(p[t-2],p[0])+palm*.18);
-let pose=f.every(Boolean)?'open':f.every(v=>!v)?'fist':f.join()==='true,false,false,false'?'1':f.join()==='true,true,false,false'?'2':f.join()==='true,true,true,false'?'3':'';
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),palm=dist(p[0],p[9]);
+const fingers=[8,12,16,20].map(t=>dist(p[t],p[0])>dist(p[t-2],p[0])+palm*.18);
+const [index,middle]=fingers;
+const extended=fingers.filter(Boolean).length;
+let pose='';
+if(extended===4)pose='open';
+else if(extended===0)pose='fist';
+else if(extended===3)pose='3';
+else if(extended===1&&index)pose='1';
+else if(extended===2&&index&&middle)pose='2';
 const dressSnowman=stage===READY&&snowman.count===3&&pose==='2'&&dist(p[8],p[12])>palm*.38;
 if(dressSnowman)pose='dressSnowman';
 else if(pose==='2'&&dist(p[4],p[5])>palm*.75)pose='3';
@@ -772,8 +776,41 @@ if(stage===READY&&pinched){
 }
 enter(0);
 const video=document.querySelector('#video'), button=document.querySelector('#camera'),status=document.querySelector('#status');
+const previewToggle=document.querySelector('#preview-toggle');
+const cameraPreview=document.querySelector('#camera-preview');
+function showCameraPreview(show){
+  cameraPreview.hidden=!show;
+  previewToggle.setAttribute('aria-expanded',String(show));
+  const label=show?'收起摄像头预览':'展开摄像头预览';
+  previewToggle.setAttribute('aria-label',label);
+  previewToggle.title=label;
+}
+previewToggle.onclick=()=>showCameraPreview(cameraPreview.hidden);
+const help=document.querySelector('.help');
+document.addEventListener('pointerdown',event=>{
+  if(help.open&&!help.contains(event.target))help.open=false;
+});
+help.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&help.open){
+    help.open=false;
+    help.querySelector('summary').focus();
+    event.stopPropagation();
+  }
+});
 let landmarker,stream,enabled=false,lastVideoTime=-1,lastDetection=0;
-function stopCamera(){enabled=false;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;video.classList.remove('active');button.textContent='开启摄像头';status.textContent='摄像头已关闭';observe(null,0);}
+function stopCamera(){
+  enabled=false;
+  stream?.getTracks().forEach(track=>track.stop());
+  stream=null;
+  video.srcObject=null;
+  showCameraPreview(false);
+  previewToggle.hidden=true;
+  delete button.dataset.connected;
+  button.textContent='Disconnected';
+  button.title='Connect camera';
+  status.textContent='';
+  observe(null,0);
+}
 button.onclick=async()=>{
   if(enabled){stopCamera();return;}
   button.disabled=true;status.textContent='正在加载手部模型并请求摄像头…';
@@ -783,8 +820,16 @@ button.onclick=async()=>{
       landmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2});
     }
     stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});
-    video.srcObject=stream;await video.play();enabled=true;video.classList.add('active');button.textContent='关闭摄像头';
-  }catch(error){stopCamera();status.textContent=`开启失败：${error.message}。仍可用按钮查看小样。`;}
+    video.srcObject=stream;
+    await video.play();
+    enabled=true;
+    lastVideoTime=-1;
+    previewToggle.hidden=false;
+    button.dataset.connected='';
+    button.textContent='Connected';
+    button.title='Disconnect camera';
+    status.textContent='';
+  }catch(error){stopCamera();status.textContent='无法开启摄像头，可在 Help 中使用键鼠演示。';console.warn('Camera startup failed',error);}
   finally{button.disabled=false;}
 };
 function resize(){renderer.setSize(innerWidth,innerHeight);snowViewportHeight.value=renderer.domElement.height;backdrop.resize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
@@ -796,7 +841,7 @@ function renderScene(){
   renderer.clearDepth();
   renderer.render(scene,camera);
 }
-let previous=performance.now(),fpsTime=previous,frames=0;
+let previous=performance.now();
 renderer.setAnimationLoop(now=>{
   const dt=Math.min((now-previous)/1000,.05);previous=now;
   for(let i=1;i<snowPositions.length;i+=3){snowPositions[i]-=dt*.5;if(snowPositions[i]<0)snowPositions[i]=13;}
@@ -820,7 +865,6 @@ renderer.setAnimationLoop(now=>{
         snowGesture.reset();
         observe(result.landmarks[selected],now/1000);
       }
-      status.textContent='手势运行中 · 视频仅本地处理';
     }
     catch(error){stopCamera();status.textContent=`追踪失败：${error.message}`;}
   }
@@ -925,8 +969,7 @@ renderer.setAnimationLoop(now=>{
   unwrapButton.disabled=!!activeGift||!gifts.some(canUnwrap);
   if(stage!==READY&&openedCount){
     openedCount=0;
-    giftMessage.textContent='';
-    delete giftMessage.dataset.wish;
+    giftWish=undefined;
   }
   for(const gift of gifts){
     if(gift===activeGift?.gift){
@@ -965,7 +1008,6 @@ renderer.setAnimationLoop(now=>{
       gift.drift=null;
     }
   }
-  frames++;if(now-fpsTime>1000){document.querySelector('#metrics').textContent=`${Math.round(frames*1000/(now-fpsTime))} FPS`;fpsTime=now;frames=0;}
   aurora.visible=false;
   backdrop.update(seconds,world);
   controls.update();
