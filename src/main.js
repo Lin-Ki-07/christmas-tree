@@ -12,6 +12,7 @@ import { playTreeChime } from './music.js';
 import { createBackground } from './background.js';
 import { createSantaFlight, santaGiftCount } from './santa.js';
 import { createSnowman, createSnowGesture } from './snowman.js';
+import { createHandPreview } from './hand-preview.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -778,8 +779,14 @@ enter(0);
 const video=document.querySelector('#video'), button=document.querySelector('#camera'),status=document.querySelector('#status');
 const previewToggle=document.querySelector('#preview-toggle');
 const cameraPreview=document.querySelector('#camera-preview');
+const drawHandPreview=createHandPreview(document.querySelector('#hand-preview'),HandLandmarker.HAND_CONNECTIONS);
+let previewHands=[];
+function updateHandPreview(){
+  drawHandPreview(previewHands,video.videoWidth/video.videoHeight||4/3);
+}
 function showCameraPreview(show){
   cameraPreview.hidden=!show;
+  if(show)updateHandPreview();
   previewToggle.setAttribute('aria-expanded',String(show));
   const label=show?'收起摄像头预览':'展开摄像头预览';
   previewToggle.setAttribute('aria-label',label);
@@ -803,6 +810,7 @@ function stopCamera(){
   stream?.getTracks().forEach(track=>track.stop());
   stream=null;
   video.srcObject=null;
+  previewHands=[];
   showCameraPreview(false);
   previewToggle.hidden=true;
   delete button.dataset.connected;
@@ -851,6 +859,8 @@ renderer.setAnimationLoop(now=>{
     lastVideoTime=video.currentTime;lastDetection=now;
     try{
       const result=landmarker.detectForVideo(video,now);
+      previewHands=result.landmarks;
+      if(!cameraPreview.hidden)updateHandPreview();
       const right=result.handedness.findIndex(hand=>hand[0]?.categoryName==='Right');
       const selected=right>=0?right:0;
       const hand=result.handedness[selected]?.[0]?.categoryName??'';

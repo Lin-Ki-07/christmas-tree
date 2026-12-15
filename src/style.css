@@ -98,10 +98,10 @@ button:focus-visible, summary:focus-visible { outline: 2px solid #f5d78b; outlin
   position: fixed; top: max(72px, calc(env(safe-area-inset-top) + 56px)); left: clamp(16px, 3vw, 42px); z-index: 3;
 }
 #camera-preview {
-  width: min(200px, 48vw); padding: 6px; border: 1px solid #d0d9d84a; background: #081521f5;
+  width: min(232px, 55vw); border: 1px solid #d0d9d84a; background: #08090e;
 }
-#camera-preview video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; transform: scaleX(-1); }
-#gesture { margin: 4px 3px 0; font-size: 12px; }
+#hand-preview { width: 100%; height: auto; }
+#gesture { margin: 0; padding: 4px 8px 6px; font-size: 12px; }
 .gift-toolbar button + button { padding-inline-start: 14px; position: relative; }
 .gift-toolbar button + button::before { content: ''; position: absolute; left: 0; height: 12px; border-left: 1px solid #d0d9d86b; }
 .sound { margin-inline-start: auto; display: grid; justify-items: end; }

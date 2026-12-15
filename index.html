@@ -40,7 +40,8 @@
       </button>
     </div>
     <section id="camera-preview" aria-label="摄像头预览" hidden>
-      <video id="video" autoplay playsinline muted></video>
+      <video id="video" autoplay playsinline muted hidden></video>
+      <canvas id="hand-preview" width="320" height="240" role="img" aria-label="手部关键点与连线"></canvas>
       <p id="gesture">单手面向摄像头</p>
     </section>
   </section>
