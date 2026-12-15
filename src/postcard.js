@@ -47,18 +47,7 @@ function printArtwork(ctx, red) {
   }
 }
 
-export function createPostcard(capture) {
-  const dialog=document.createElement('dialog');
-  dialog.className='postcard';
-  dialog.innerHTML=`<h2>雪夜贺卡</h2><form method="dialog">
-    <label>款式<select name="style"><option value="red">红底手绘</option><option value="green">松绿金边</option><option value="scene">雪夜取景</option></select></label>
-    <label>收件人<input name="recipient" maxlength="24"></label>
-    <label>祝福<textarea name="message" maxlength="100" rows="3"></textarea></label>
-    <label>署名<input name="sender" maxlength="24"></label>
-    <canvas width="900" height="600" aria-label="贺卡预览"></canvas>
-    <button type="button" data-popup>立体预览</button>
-    <button type="button" data-download>下载 PNG</button><button>关闭</button>
-  </form>`;
+export function createPopupCard({inline=false}={}){
   const popup=document.createElement('section');
   popup.className='popup-card';
   popup.hidden=true;
@@ -74,15 +63,10 @@ export function createPostcard(capture) {
           <span class="paper-gift paper-gift-gold"></span>
           <button type="button" class="paper-star" aria-label="点亮树顶星" aria-pressed="false">★</button>
         </div>
-        <button type="button" class="paper-cover"><span>Merry<br>Christmas</span><small>星雪之间</small></button>
+        <button type="button" class="paper-cover" aria-label="翻开贺卡"><span>Merry<br>Christmas</span></button>
       </div>
     </div>
-    <button type="button" data-fold aria-expanded="false">翻开贺卡</button>
-    <button type="button" data-edit>返回编辑</button>`;
-  dialog.append(popup);
-  document.body.append(dialog);
-  const form=dialog.querySelector('form'),canvas=dialog.querySelector('canvas');
-  const previewButton=form.querySelector('[data-popup]');
+    <button type="button" data-fold aria-expanded="false">翻开贺卡</button>`;
   const foldButton=popup.querySelector('[data-fold]');
   const starButton=popup.querySelector('.paper-star');
   const cover=popup.querySelector('.paper-cover');
@@ -90,27 +74,59 @@ export function createPostcard(capture) {
     popup.classList.toggle('is-open',open);
     foldButton.setAttribute('aria-expanded',String(open));
     foldButton.textContent=open?'合上贺卡':'翻开贺卡';
+    foldButton.hidden=inline&&!open;
     cover.disabled=open;
     starButton.disabled=!open;
     starButton.setAttribute('aria-pressed','false');
   }
   cover.onclick=()=>{setOpen(true);foldButton.focus();};
-  foldButton.onclick=()=>setOpen(!popup.classList.contains('is-open'));
+  foldButton.onclick=()=>{
+    setOpen(!popup.classList.contains('is-open'));
+    if(foldButton.hidden)cover.focus();
+  };
   starButton.onclick=()=>{
     starButton.setAttribute('aria-pressed',String(starButton.getAttribute('aria-pressed')!=='true'));
   };
+  const note=popup.querySelector('.paper-note');
+  function setMessage({recipient,message,sender}){
+    note.querySelector('small').textContent=recipient?'致 '+recipient:'圣诞快乐';
+    note.querySelector('p').textContent=message||'愿这个冬夜，有星光落在你身边。';
+    note.querySelector('footer').textContent=sender?'— '+sender:'';
+  }
+  setOpen(false);
+  return {popup,setMessage,setOpen,foldButton};
+}
+
+export function createPostcard(capture) {
+  const dialog=document.createElement('dialog');
+  dialog.className='postcard';
+  dialog.innerHTML=`<h2>雪夜贺卡</h2><form method="dialog">
+    <label>款式<select name="style"><option value="red">红底手绘</option><option value="green">松绿金边</option><option value="scene">雪夜取景</option></select></label>
+    <label>收件人<input name="recipient" maxlength="24"></label>
+    <label>祝福<textarea name="message" maxlength="100" rows="3"></textarea></label>
+    <label>署名<input name="sender" maxlength="24"></label>
+    <canvas width="900" height="600" aria-label="贺卡预览"></canvas>
+    <button type="button" data-popup>立体预览</button>
+    <button type="button" data-download>下载 PNG</button><button>关闭</button>
+  </form>`;
+  const {popup,setMessage,setOpen,foldButton}=createPopupCard();
+  const editButton=document.createElement('button');
+  editButton.type='button';
+  editButton.textContent='返回编辑';
+  popup.append(' ',editButton);
+  dialog.append(popup);
+  document.body.append(dialog);
+  const form=dialog.querySelector('form'),canvas=dialog.querySelector('canvas');
+  const previewButton=form.querySelector('[data-popup]');
   previewButton.onclick=()=>{
     const {recipient,message,sender}=form.elements;
-    const note=popup.querySelector('.paper-note');
-    note.querySelector('small').textContent=recipient.value?'致 '+recipient.value:'圣诞快乐';
-    note.querySelector('p').textContent=message.value||'愿这个冬夜，有星光落在你身边。';
-    note.querySelector('footer').textContent=sender.value?'— '+sender.value:'';
+    setMessage({recipient:recipient.value,message:message.value,sender:sender.value});
     setOpen(false);
     form.hidden=true;
     popup.hidden=false;
     foldButton.focus();
   };
-  popup.querySelector('[data-edit]').onclick=()=>{
+  editButton.onclick=()=>{
     popup.hidden=true;
     form.hidden=false;
     previewButton.focus();
@@ -194,11 +210,10 @@ export function createPostcard(capture) {
     const link=document.createElement('a');
     link.download='星雪之间·贺卡.png';link.href=canvas.toDataURL('image/png');link.click();
   };
-  return (message,showPopup=false)=>{
+  return message=>{
     snapshot=null;
     if(message)form.elements.message.value=message;
     if(!dialog.open)dialog.showModal();
     drawWithFallback();
-    if(showPopup)previewButton.click();
   };
 }

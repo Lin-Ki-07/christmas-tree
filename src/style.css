@@ -9,12 +9,18 @@
 .reveal-keepsakes { position: fixed; top: 49%; left: 50%; transform: translate(-50%, -50%); z-index: 2; }
 .reveal-keepsakes:not([hidden]) { display: flex; align-items: end; gap: clamp(6px,2vw,18px); }
 button.snow-globe, button.snow-globe:hover:not(:disabled) {
-  width: min(350px,69vw,52vh); aspect-ratio: 1; padding: 0; touch-action: none;
+  width: min(350px,54vw,52vh); aspect-ratio: 1; padding: 0; touch-action: none;
   background: transparent; border: 0; cursor: grab;
 }
 button.snow-globe:active { cursor: grabbing; }
 .snow-globe canvas { width: 100%; height: 100%; pointer-events: none; }
-.reveal-card { border-radius: 6px; padding: 9px 15px; background: #a92f43; font-size: 24px; }
+.reveal-card { flex: none; width: min(300px, 42vw); margin-block-end: 6%; position: relative; }
+.reveal-card .paper-stage { padding: 0; }
+.reveal-card .paper-book { min-height: 112px; }
+.reveal-card .paper-cover { padding: 4px; }
+.reveal-card .paper-cover span { font-size: clamp(12px, 2.5vw, 26px); }
+.reveal-card .paper-note { font-size: clamp(10px, 1.65vw, 14px); }
+.reveal-card [data-fold] { position: absolute; inset: calc(100% + 7px) 0 auto; margin-inline: auto; width: max-content; }
 @media (prefers-reduced-motion: reduce) {
   .scene-greeting { animation-duration: .01s; }
 }
@@ -132,15 +138,15 @@ button:focus-visible, summary:focus-visible { outline: 2px solid #f5d78b; outlin
 }
 .popup-card.is-open .paper-scene { transform: rotateY(0); opacity: 1; pointer-events: auto; }
 .paper-cover {
-  left: 50%; z-index: 2; display: grid; align-content: center; justify-items: center; gap: 10%;
+  left: 50%; z-index: 2; display: grid; place-items: center;
   background: radial-gradient(ellipse,#bd3948,#8c2338); color: #fff1cf;
   border: 5px double #e8c17d; transform-origin: left center;
-  backface-visibility: hidden; transition: transform .8s ease, visibility 0s .45s;
+  transform: translateZ(1px) rotateY(0deg);
+  backface-visibility: hidden; transition: transform .8s ease;
 }
 .paper-cover:hover:not(:disabled) { background: #a92e43; }
 .paper-cover span { font: italic clamp(16px,4vw,37px)/1.02 Georgia,serif; }
-.paper-cover small { color: inherit; letter-spacing: .2em; }
-.popup-card.is-open .paper-cover { transform: rotateY(-180deg); opacity: 1; visibility: hidden; }
+.popup-card.is-open .paper-cover { transform: translateZ(1px) rotateY(-180deg); pointer-events: none; }
 .paper-pine, .paper-gift, .paper-star, .paper-snow {
   position: absolute; transform: rotateX(-85deg) scaleY(.18); transform-origin: bottom;
   transition: transform .68s cubic-bezier(.21,.76,.28,1) .13s;

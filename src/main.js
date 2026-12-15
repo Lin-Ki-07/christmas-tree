@@ -395,7 +395,7 @@ const showPostcard=createPostcard(()=>{
   return snapshot;
 });
 cardButton.onclick=()=>showPostcard(giftWish);
-const revealGift=createGiftReveal(wish=>showPostcard(wish,true));
+const revealGift=createGiftReveal();
 function canUnwrap(gift){
   return gift.opened===undefined&&gift.group.visible&&gift.group.scale.x>.98
     &&gift.group.position.y<=gift.floor+.01&&Math.abs(gift.velocity)<.06;

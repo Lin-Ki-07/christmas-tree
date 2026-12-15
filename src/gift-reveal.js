@@ -1,14 +1,19 @@
 import { createSnowGlobe } from './snow-globe.js';
+import { createPopupCard } from './postcard.js';
 
-export function createGiftReveal(openCard) {
+export function createGiftReveal() {
   const keepsakes=document.createElement('div');
   keepsakes.className='reveal-keepsakes';
   keepsakes.hidden=true;
-  keepsakes.innerHTML='<button type="button" class="snow-globe" aria-label="摇一摇水晶球"><canvas></canvas></button><button type="button" class="reveal-card" aria-label="打开立体贺卡">✉</button>';
+  keepsakes.innerHTML='<button type="button" class="snow-globe" aria-label="摇一摇水晶球"><canvas></canvas></button>';
+  const card=createPopupCard({inline:true});
+  card.popup.classList.add('reveal-card');
+  card.popup.setAttribute('aria-label','圣诞贺卡');
+  keepsakes.append(card.popup);
   document.body.append(keepsakes);
   const button=keepsakes.querySelector('.snow-globe');
   const canvas=button.querySelector('canvas');
-  let globe, wish, drag, dragged=false;
+  let globe, drag, dragged=false;
   button.onclick=event=>{
     if(!dragged||event.detail===0)globe?.shake();
     dragged=false;
@@ -42,17 +47,15 @@ export function createGiftReveal(openCard) {
     drag=undefined;
     dragged=false;
   }
-  keepsakes.querySelector('.reveal-card').onclick=()=>{
-    hide();
-    openCard(wish);
-  };
   addEventListener('pagehide',hide);
   addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!keepsakes.hidden)hide();
   });
   return {
     show(message){
-      wish=message;
+      card.setMessage({message});
+      card.setOpen(false);
+      card.popup.hidden=false;
       keepsakes.hidden=false;
       try{
         globe??=createSnowGlobe(canvas);
