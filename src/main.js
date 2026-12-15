@@ -13,6 +13,7 @@ import { createBackground } from './background.js';
 import { createSantaFlight, santaGiftCount } from './santa.js';
 import { createSnowman, createSnowGesture } from './snowman.js';
 import { createHandPreview } from './hand-preview.js';
+import { createSnowRub, createSnowSprinkle } from './snow-sprinkle.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -355,6 +356,8 @@ const snowPositions=new Float32Array(1800*3);
 for(let i=0;i<snowPositions.length;i+=3){snowPositions[i]=(Math.random()-.5)*25;snowPositions[i+1]=Math.random()*13;snowPositions[i+2]=(Math.random()-.5)*20;}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xe0eeff,size:.035,map:glowTexture,transparent:true,opacity:.7}));scene.add(snow);
+const snowRub=createSnowRub();
+const snowSprinkle=createSnowSprinkle();
 
 // Browser-provided serif fonts only: no proprietary font is bundled or distributed.
 const digitGeo=new THREE.BufferGeometry();
@@ -675,7 +678,7 @@ snowmanButton.onclick=()=>{if(stage===READY)snowman.advance(performance.now()/10
 santaButton.onclick=()=>{if(stage===READY)santa.start(performance.now()/1000);};
 function advance(){if(stage===CIRCLE)spiralDirection=1;if(stage<LANDING||stage===CIRCLE)enter(stage+1);else if(stage===READY)dropGift(performance.now()/1000);}
 document.querySelector('#next').onclick=advance;
-document.querySelector('#reset').onclick=()=>{finishGiftInspection();santa.reset();gifts.forEach(disposeGift);gifts.length=0;world=formation=0;turn=0;lastGift=-10;enter(0);};
+document.querySelector('#reset').onclick=()=>{finishGiftInspection();santa.reset();snowRub.reset();snowSprinkle.clear();gifts.forEach(disposeGift);gifts.length=0;world=formation=0;turn=0;lastGift=-10;enter(0);};
 addEventListener('keydown',event=>{
   if(activeGift&&event.key==='Escape'){finishGiftInspection();return;}
   if(activeGift&&event.code==='Space'&&!document.querySelector('dialog[open]')){
@@ -711,7 +714,7 @@ function circleDirection(samples){
   return Math.abs(sweep)>4.35&&Math.abs(sweep)>travel*.76&&closure<1.55*radius/(samples.length-1)?Math.sign(sweep):0;
 }
 let spiralDirection=1;
-function observe(p,now){if(!p){candidate='';path.length=0;anchor=null;document.querySelector('#gesture').textContent='请将单手放入画面';return;}
+function observe(p,now){if(!p){snowRub.reset();candidate='';path.length=0;anchor=null;document.querySelector('#gesture').textContent='请将单手放入画面';return;}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),palm=dist(p[0],p[9]);
 const fingers=[8,12,16,20].map(t=>dist(p[t],p[0])>dist(p[t-2],p[0])+palm*.18);
 const [index,middle]=fingers;
@@ -726,11 +729,18 @@ const dressSnowman=stage===READY&&snowman.count===3&&pose==='2'&&dist(p[8],p[12]
 if(dressSnowman)pose='dressSnowman';
 else if(pose==='2'&&dist(p[4],p[5])>palm*.75)pose='3';
 const pinched=dist(p[4],p[8])<palm*.35;
+const sprinkle=stage===READY&&!dressSnowman&&!activeGift
+  ? snowRub.update(p,now,video.videoWidth/video.videoHeight||4/3)
+  : null;
+if(sprinkle){
+  snowSprinkle.emit(sprinkle);
+  pose='sprinkle';
+}
 if(stage===5&&pinched)pose='pinch';
 if(stage===READY&&pose==='1'&&dist(p[4],p[5])>palm*.73&&dist(p[4],p[8])>palm*.85)pose='santa';
 if(now-lastSeen>.35){candidate='';path.length=0;anchor=null;}lastSeen=now;
 if(candidate!==pose){candidate=pose;since=now;}
-document.querySelector('#gesture').textContent=`${activeHand==='Right'?'右手':activeHand==='Left'?'左手':'手势'}：${({open:'张掌',fist:'握拳',pinch:'捏合',santa:'召唤圣诞老人',dressSnowman:'V 手势'})[pose]||pose||'未确定'}`;
+document.querySelector('#gesture').textContent=`${activeHand==='Right'?'右手':activeHand==='Left'?'左手':'手势'}：${({open:'张掌',fist:'握拳',pinch:'捏合',santa:'召唤圣诞老人',dressSnowman:'V 手势',sprinkle:'撒雪'})[pose]||pose||'未确定'}`;
 if(dressSnowman){
   anchor=null;
   path.length=0;
@@ -760,7 +770,7 @@ if(pose==='santa'&&!santaLatched&&now-since>.28){
   santaLatched=true;
   santa.start(now);
 }
-if(stage===READY&&pose==='1'){
+if(stage===READY&&pose==='1'&&!pinched){
   if(path.length)turn-=(p[8].x-path[0])*7;
   path[0]=p[8].x;
 }else if(stage===READY)path.length=0;
@@ -864,10 +874,11 @@ renderer.setAnimationLoop(now=>{
       const right=result.handedness.findIndex(hand=>hand[0]?.categoryName==='Right');
       const selected=right>=0?right:0;
       const hand=result.handedness[selected]?.[0]?.categoryName??'';
-      if(hand!==activeHand){candidate='';path.length=0;anchor=null;activeHand=hand;}
+      if(hand!==activeHand){snowRub.reset();candidate='';path.length=0;anchor=null;activeHand=hand;}
       const canBuildSnowman=stage===READY&&snowman.count<3;
       const didScoop=canBuildSnowman&&snowGesture.update(result.landmarks,now/1000,video.videoWidth/video.videoHeight||4/3);
       if(canBuildSnowman&&(result.landmarks.length===2||snowGesture.armed)){
+        snowRub.reset();
         candidate='';path.length=0;anchor=null;
         if(didScoop)snowman.advance(now/1000);
         document.querySelector('#gesture').textContent=result.landmarks.length===2?'已识别双手':'请让两只手都留在画面里';
@@ -1023,4 +1034,5 @@ renderer.setAnimationLoop(now=>{
   controls.update();
   updateGiftInspection(seconds);
   renderScene();
+  snowSprinkle.render(renderer,dt);
 });
