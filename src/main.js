@@ -361,7 +361,7 @@ const snowRub=createSnowRub();
 const snowSprinkle=createSnowSprinkle();
 
 const STAR_SKY=5, LANDING=6, CIRCLE=7, FORMING=8, READY=9;
-const musicScenes=['opening','opening','opening','opening','opening','sky','descent','clearing','forming','tree'];
+const musicScenes=['opening','opening','opening','opening','opening','spreading','descent','clearing','forming','tree'];
 const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开星空','星尘正在散开…','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','拇指和食指张开呈 L 形，召唤圣诞老人'];
 const hint=document.querySelector('#hint');
 const chooseStarHint='靠近一颗亮星，用拇指和食指捏住它';
@@ -954,7 +954,10 @@ renderer.setAnimationLoop(now=>{
   const previousOpeningPhase=opening.phase;
   if(stage<=LANDING)opening.update(seconds,dt);
   if(stage===STAR_SKY){
-    if(opening.phase==='selecting'&&previousOpeningPhase!=='selecting')hint.textContent=chooseStarHint;
+    if(opening.phase==='selecting'&&previousOpeningPhase!=='selecting'){
+      hint.textContent=chooseStarHint;
+      setMusicScene('sky');
+    }
     if(opening.phase==='captured'&&opening.captureComplete)enter(LANDING,seconds);
   }
   const elapsed=Math.max(0,seconds-stageAt);

@@ -19,30 +19,30 @@ const measures=[
 ];
 // Each event is [beat, MIDI note, gain, part, held beats].
 const accompaniment=[
-  [[0,48,.060],[2.75,55,.040]],
-  [[0,47,.055],[2.5,67,.032]],
-  [[0,45,.060],[1.5,60,.045],[3,67,.032]],
-  [[0,43,.058],[1.5,62,.045],[2.75,79,.035,'upper']],
-  [[0,41,.065],[1.75,60,.046],[2.75,64,.031]],
-  [[0,52,.060],[2,55,.040],[3.3,67,.029]],
-  [[0,50,.063],[1.5,57,.046],[2.75,65,.032]],
-  [[0,43,.063],[.55,55,.042],[1.05,62,.035],[2.9,77,.030,'upper']],
-  [[0,48,.065],[1.4,55,.044],[2.6,67,.038]],
-  [[0,47,.059],[1.45,55,.044],[2.7,62,.036]],
-  [[0,45,.066],[1.2,57,.045],[1.25,60,.033],[3,67,.037]],
-  [[0,43,.060],[.8,55,.043],[1.6,62,.035],[2.9,79,.033,'upper']],
-  [[0,41,.068],[1.2,53,.047],[1.25,60,.034],[2.65,64,.032]],
-  [[0,48,.064],[1.5,55,.043],[2.8,67,.034]],
-  [[0,43,.064],[1.05,55,.042],[1.12,59,.036],[2.65,65,.038]],
-  [[0,48,.070],[.12,55,.048],[.24,64,.038],[1.45,79,.028,'upper']]
+  [[0,48,.050],[2,55,.032]],
+  [[0,47,.048]],
+  [[0,45,.050],[2,57,.033]],
+  [[0,43,.047],[2,62,.032]],
+  [[0,41,.053],[2,60,.031]],
+  [[0,52,.048]],
+  [[0,50,.051],[2,57,.031]],
+  [[0,43,.052],[2,59,.034]],
+  [[0,48,.054],[2,55,.035]],
+  [[0,47,.050]],
+  [[0,45,.054],[2,60,.034]],
+  [[0,43,.049],[2,62,.034]],
+  [[0,41,.054],[2,60,.035]],
+  [[0,48,.052]],
+  [[0,43,.053],[2,59,.035]],
+  [[0,48,.054],[.14,55,.034],[.28,64,.027]]
 ];
 const phraseLevels=[.84,.90,1.04,.93,1.0,.88,1.0,.96,.90,.94,1.09,.93,1.08,.96,1.03,.83];
 const melodyTouch=[1,.70,.82,.66,.72];
 const christmas=measures.map((measure,bar)=>{
   const melody=measure.map(([offset,note],i)=>{
     const delay=i===0?.018:i%2===0?.035:.048;
-    const level=.115*phraseLevels[bar]*melodyTouch[i];
-    const held=Math.min(2.4,(measure[i+1]?.[0]??4)-offset)*.82;
+    const level=.086*phraseLevels[bar]*melodyTouch[i];
+    const held=Math.min(2.65,(measure[i+1]?.[0]??4)-offset)*.83;
     return [offset+delay,note,level,'melody',held];
   });
   return [...melody,...accompaniment[bar]].sort((a,b)=>a[0]-b[0]);
@@ -50,38 +50,45 @@ const christmas=measures.map((measure,bar)=>{
 
 // Original night theme in C major/A minor, phrased in half time.
 const night=[
-  [[0,45,.062],[.12,57,.037],[.20,64,.040],[.55,72,.086,'melody',1.9],[2.85,71,.059,'melody']],
-  [[0,41,.060],[.33,53,.041],[.70,60,.039],[.75,69,.078,'melody',1.75],[3.03,67,.046,'upper']],
-  [[0,48,.060],[.18,55,.044],[.38,64,.032],[.8,67,.068,'melody',1.25],[2.3,74,.061,'melody'],[3.5,76,.036,'upper']],
-  [[0,43,.058],[.20,55,.042],[.46,62,.037],[.58,72,.076,'melody',1.6],[2.65,71,.055,'melody',.9]],
-  [[0,45,.061],[.21,57,.041],[.42,64,.039],[.68,76,.082,'melody',1.55],[2.55,74,.055,'melody',.8]],
-  [[0,41,.059],[.23,53,.042],[.50,60,.037],[.78,72,.072,'melody',1.45],[2.75,69,.056,'upper']],
-  [[0,50,.055],[.22,57,.041],[.45,65,.037],[.72,67,.066,'melody',1.2],[2.45,65,.046,'melody']],
-  [[0,43,.057],[.30,55,.040],[.55,62,.034],[.76,64,.071,'melody',1.5],[2.68,67,.041,'upper']]
+  [[0,72,.060,'melody',1.85],[2.62,71,.045,'melody',.8]],
+  [[0,53,.028],[.82,69,.064,'melody',2.25]],
+  [[0,48,.046],[.82,67,.062,'melody',1.3],[2.65,74,.048,'melody',.85]],
+  [[0,43,.045],[.72,72,.064,'melody',1.5],[2.66,71,.048,'melody',.8]],
+  [[0,45,.047],[.78,76,.069,'melody',1.45],[2.66,74,.045,'melody',.8]],
+  [[0,41,.046],[.82,72,.062,'melody',1.45],[2.66,69,.046,'melody',.8]],
+  [[0,50,.043],[.78,67,.056,'melody',1.4],[2.6,65,.042,'melody',.85]],
+  [[0,43,.044],[.8,64,.057,'melody',1.3],[2.55,67,.043,'melody',.9]]
 ];
-const descent=[
-  [[0,45,.062],[.10,57,.044],[.24,76,.086,'melody'],[1.18,74,.076,'melody'],[2.15,72,.072,'melody'],[3.12,69,.065,'melody']],
-  [[0,43,.060],[.18,55,.039],[.38,67,.070,'melody'],[1.6,64,.060,'melody'],[2.75,62,.048,'melody',.8]]
+// Keep the same bass movement and melody through the sky and descent.
+// Lift a single answer per phrase into a higher register, then return it to the middle.
+const starlight=night.map((bar,index)=>bar.map(([offset,note,gain,part,held],i)=>{
+  const lift=i===bar.length-1&&part==='melody'&&note<=72&&[1,3,6].includes(index);
+  return [offset,lift?note+12:note,gain*(lift?.74:.95),part,held];
+}));
+const descent=night.map(bar=>bar.map(([offset,note,gain,part,held])=>
+  [offset,part==='melody'&&note>=72?note-12:note,gain*.88,part,held]
+));
+const christmasPickup=[
+  [0,43,.042],[.78,67,.046,'melody',1.22],[2.5,74,.039,'melody',.92]
 ];
-const sections={night,descent,christmas};
 const beat=60/138;
 const barSeconds=4*beat;
 const button=document.querySelector('#music');
 const status=document.querySelector('#music-status');
 const sceneMixes={
-  opening: {melody:.77,harmony:.60,upper:.40},
-  sky: {melody:.93,harmony:.69,upper:1.08},
-  descent: {melody:.82,harmony:.73,upper:.32},
-  clearing: {melody:.70,harmony:.60,upper:.42},
-  forming: {melody:.99,harmony:.94,upper:.87},
-  tree: {melody:1,harmony:1,upper:.94},
-  gift: {melody:.77,harmony:.72,upper:.91}
+  opening: {melody:.82,harmony:.68,brightness:0},
+  spreading: {melody:.86,harmony:.58,brightness:1},
+  sky: {melody:.86,harmony:.60,brightness:1.3},
+  descent: {melody:.79,harmony:.65,brightness:-1.3},
+  clearing: {melody:.75,harmony:.63,brightness:-.6},
+  forming: {melody:.86,harmony:.69,brightness:0},
+  tree: {melody:.92,harmony:.78,brightness:.3},
+  gift: {melody:.80,harmony:.70,brightness:0}
 };
 const partBuses={};
-let sceneMix=sceneMixes.opening;
-let desiredSection='night', playingSection='night';
-let nextBarAt, barIndex=0;
-let context,output,musicLevel,timer,playing=false;
+let musicScene='opening';
+let nextBarAt, nightBar=0, christmasBar=0, christmasStarted=false, pickupScheduled=false;
+let context,output,musicLevel,sceneTone,timer,playing=false;
 let wantsMusic=true, requestVersion=0, loading=false;
 let pianoSamples, sampleRequest;
 const voices=new Map();
@@ -117,20 +124,30 @@ function playPiano(note,time,volume,duration,destination){
   const voice=context.createBufferSource();
   voice.buffer=sample.buffer;
   voice.playbackRate.value=2**((note-sample.note)/12);
+  const tone=context.createBiquadFilter();
+  tone.type='lowpass';
+  tone.frequency.value=2050+Math.max(0,note-48)*30+volume*4800;
+  tone.Q.value=.25;
   const gain=context.createGain();
+  const attack=.025+Math.max(0,.10-volume)*.16;
   gain.gain.setValueAtTime(0,time);
-  gain.gain.linearRampToValueAtTime(volume*4.4,time+.008);
-  gain.gain.setTargetAtTime(.0001,time+duration,.14);
-  voice.connect(gain).connect(destination);
-  voice.onended=()=>{voices.delete(voice);voice.disconnect();gain.disconnect();};
-  startVoice(voice,time,time+duration+.78);
+  gain.gain.linearRampToValueAtTime(volume*3.7,time+attack);
+  gain.gain.setTargetAtTime(.0001,time+duration,.15);
+  voice.connect(tone).connect(gain).connect(destination);
+  voice.onended=()=>{voices.delete(voice);voice.disconnect();tone.disconnect();gain.disconnect();};
+  startVoice(voice,time,time+duration+.82);
 }
 
 function createMusicBuses(){
   const bus=context.createGain();
+  const mix=sceneMixes[musicScene];
+  sceneTone=context.createBiquadFilter();
+  sceneTone.type='highshelf';
+  sceneTone.frequency.value=1100;
+  sceneTone.gain.value=mix.brightness;
   musicLevel=context.createGain();
   musicLevel.connect(output);
-  bus.connect(musicLevel);
+  bus.connect(sceneTone).connect(musicLevel);
   const room=context.createConvolver();
   const impulse=context.createBuffer(2,Math.ceil(context.sampleRate*.85),context.sampleRate);
   for(let channel=0;channel<impulse.numberOfChannels;channel++){
@@ -143,25 +160,34 @@ function createMusicBuses(){
   }
   room.buffer=impulse;
   const wet=context.createGain();
-  wet.gain.value=.13;
-  bus.connect(room).connect(wet).connect(musicLevel);
-  for(const part of Object.keys(sceneMix)){
+  wet.gain.value=.10;
+  const roomTone=context.createBiquadFilter();
+  roomTone.type='lowpass';
+  roomTone.frequency.value=2350;
+  sceneTone.connect(room).connect(roomTone).connect(wet).connect(musicLevel);
+  for(const part of ['melody','harmony']){
     const gain=context.createGain();
-    gain.gain.value=sceneMix[part];
+    gain.gain.value=mix[part];
     gain.connect(bus);
     partBuses[part]=gain;
   }
 }
 
 export function setMusicScene(scene){
-  const next=sceneMixes[scene];
-  if(!next||next===sceneMix)return;
-  desiredSection=scene==='descent'?'descent'
-    :scene==='forming'||scene==='tree'||scene==='gift'?'christmas':'night';
-  sceneMix=next;
+  const mix=sceneMixes[scene];
+  if(!mix||scene===musicScene)return;
+  musicScene=scene;
   if(!context)return;
-  for(const [part,level] of Object.entries(sceneMix)){
-    partBuses[part].gain.setTargetAtTime(level,context.currentTime,.27);
+  const now=context.currentTime;
+  for(const part of ['melody','harmony']){
+    partBuses[part].gain.setTargetAtTime(mix[part],now,.52);
+  }
+  sceneTone.gain.setTargetAtTime(mix.brightness,now,.6);
+}
+
+function scheduleBar(notes,time){
+  for(const [offset,note,volume,part='harmony',held=1.35] of notes){
+    playPiano(note,time+offset*beat,volume,held*beat,partBuses[part]);
   }
 }
 
@@ -169,24 +195,33 @@ function schedule(){
   const now=context.currentTime;
   if(nextBarAt<now)nextBarAt=now+.03;
   if(nextBarAt>=now+.14)return;
-  if(playingSection!==desiredSection){
-    playingSection=desiredSection;
-    barIndex=0;
+  const festive=musicScene==='forming'||musicScene==='tree'||musicScene==='gift';
+  if(festive){
+    if(!christmasStarted&&!pickupScheduled){
+      scheduleBar(christmasPickup,nextBarAt);
+      pickupScheduled=true;
+    }else{
+      scheduleBar(christmas[christmasBar],nextBarAt);
+      christmasStarted=true;
+      christmasBar=(christmasBar+1)%christmas.length;
+    }
+  }else{
+    christmasStarted=false;
+    pickupScheduled=false;
+    christmasBar=0;
+    const arrangement=musicScene==='spreading'||musicScene==='sky'?starlight
+      :musicScene==='descent'||musicScene==='clearing'?descent:night;
+    scheduleBar(arrangement[nightBar],nextBarAt);
+    nightBar=(nightBar+1)%night.length;
   }
-  const bars=sections[playingSection];
-  for(const [offset,note,volume,part='harmony',held=1.65] of bars[barIndex]){
-    playPiano(note,nextBarAt+offset*beat,volume,held*beat,partBuses[part]);
-  }
-  barIndex=(barIndex+1)%bars.length;
-  if(playingSection==='descent'&&barIndex===0)desiredSection='night';
   nextBarAt+=barSeconds;
 }
 
-function cancelScheduledVoices(now){
-  for(const [voice,{time,end}] of voices){
-    const stop=time>now?now:Math.min(end,now+.14);
+function releaseVoices(now){
+  for(const [voice,entry] of voices){
+    const stop=entry.time>now?now:Math.min(entry.end,now+.14);
     voice.stop(stop);
-    voices.set(voice,{time,end:stop});
+    entry.end=stop;
   }
 }
 
@@ -197,7 +232,7 @@ function pause(){
     const now=context.currentTime;
     output.gain.cancelScheduledValues(now);
     output.gain.setTargetAtTime(.0001,now,.035);
-    cancelScheduledVoices(now);
+    releaseVoices(now);
   }
   button.textContent='开启音乐';
   button.setAttribute('aria-pressed','false');
@@ -275,20 +310,20 @@ requestPlayback();
 function giveChimeSpace(time,hold){
   const gain=musicLevel.gain;
   gain.cancelScheduledValues(time);
-  gain.setTargetAtTime(.57,time,.026);
-  gain.setTargetAtTime(1,time+hold,.18);
+  gain.setTargetAtTime(.76,time,.06);
+  gain.setTargetAtTime(1,time+hold,.26);
 }
 
 export function playTreeChime(){
   if(!playing)return;
   const now=context.currentTime;
   giveChimeSpace(now,.38);
-  for(const [i,note] of [72,79,84].entries())playPiano(note,now+i*.105,.11,.48,output);
+  for(const [i,note] of [67,72].entries())playPiano(note,now+i*.18,.060-i*.008,.45,output);
 }
 
 export function playStarCatch(){
   if(!playing)return;
   const now=context.currentTime;
   giveChimeSpace(now,.19);
-  playPiano(81,now,.115,.36,output);
+  playPiano(76,now,.065,.36,output);
 }
