@@ -17,35 +17,42 @@ const measures=[
   [[0,79],[.5,79],[1.5,77],[2.5,74]],
   [[0,72]]
 ];
-// Each event is [beat, MIDI note, gain, part, held beats].
-const accompaniment=[
-  [[0,48,.050],[2,55,.032]],
-  [[0,47,.048]],
-  [[0,45,.050],[2,57,.033]],
-  [[0,43,.047],[2,62,.032]],
-  [[0,41,.053],[2,60,.031]],
-  [[0,52,.048]],
-  [[0,50,.051],[2,57,.031]],
-  [[0,43,.052],[2,59,.034]],
-  [[0,48,.054],[2,55,.035]],
-  [[0,47,.050]],
-  [[0,45,.054],[2,60,.034]],
-  [[0,43,.049],[2,62,.034]],
-  [[0,41,.054],[2,60,.035]],
-  [[0,48,.052]],
-  [[0,43,.053],[2,59,.035]],
-  [[0,48,.054],[.14,55,.034],[.28,64,.027]]
+// Bass on beats one and three, with short two-note chords between them.
+const leftHand=[
+  [48,55,60,64], [47,55,62,67], [45,52,60,64], [43,50,59,65],
+  [41,48,57,60], [52,55,60,64], [50,57,60,65], [43,50,59,65],
+  [48,55,60,64], [47,55,62,67], [45,52,60,64], [43,50,59,65],
+  [41,48,57,60], [48,55,60,64], [43,50,59,65], [48,55,60,64]
 ];
-const phraseLevels=[.84,.90,1.04,.93,1.0,.88,1.0,.96,.90,.94,1.09,.93,1.08,.96,1.03,.83];
-const melodyTouch=[1,.70,.82,.66,.72];
+const phraseLevels=[.96,.91,1.06,.92,1.04,.97,1.03,1.01,1.04,.98,1.12,.96,1.09,1.02,1.08,.97];
+const beatAccent=[1,.72,.87,.70];
+
+function christmasLeftHand(bar){
+  const [bass,alternate,lower,upper]=leftHand[bar];
+  if(bar===leftHand.length-1){
+    return [[0,bass,.064,'harmony',1.10],[.038,alternate,.030],[.074,upper,.025]];
+  }
+  return [
+    [0,bass,.064,'harmony',.56],
+    [1.025,lower,.030,'harmony',.28],[1.047,upper,.023,'harmony',.27],
+    [2,alternate,.045,'harmony',.48],
+    [3.025,lower,.026,'harmony',.25],[3.047,upper,.020,'harmony',.24]
+  ];
+}
+
+// Each event is [beat, MIDI note, gain, part, held beats].
 const christmas=measures.map((measure,bar)=>{
   const melody=measure.map(([offset,note],i)=>{
-    const delay=i===0?.018:i%2===0?.035:.048;
-    const level=.086*phraseLevels[bar]*melodyTouch[i];
-    const held=Math.min(2.65,(measure[i+1]?.[0]??4)-offset)*.83;
+    const next=measure[i+1];
+    const gap=(next?.[0]??4)-offset;
+    const repeated=next?.[1]===note||measure[i-1]?.[1]===note;
+    const pickup=offset%1!==0;
+    const delay=pickup?.025:.012;
+    const level=.102*phraseLevels[bar]*(pickup?.71:beatAccent[offset]);
+    const held=Math.min(2.35,gap*(repeated?.49:.76));
     return [offset+delay,note,level,'melody',held];
   });
-  return [...melody,...accompaniment[bar]].sort((a,b)=>a[0]-b[0]);
+  return [...melody,...christmasLeftHand(bar)].sort((a,b)=>a[0]-b[0]);
 });
 
 // Original night theme in C major/A minor, phrased in half time.
@@ -117,7 +124,7 @@ function startVoice(voice,time,end){
   voice.stop(end);
 }
 
-function playPiano(note,time,volume,duration,destination){
+function playPiano(note,time,volume,duration,destination,release=.15){
   const sample=pianoSamples.reduce((best,next)=>
     Math.abs(next.note-note)<Math.abs(best.note-note)?next:best
   );
@@ -132,10 +139,10 @@ function playPiano(note,time,volume,duration,destination){
   const attack=.025+Math.max(0,.10-volume)*.16;
   gain.gain.setValueAtTime(0,time);
   gain.gain.linearRampToValueAtTime(volume*3.7,time+attack);
-  gain.gain.setTargetAtTime(.0001,time+duration,.15);
+  gain.gain.setTargetAtTime(.0001,time+duration,release);
   voice.connect(tone).connect(gain).connect(destination);
   voice.onended=()=>{voices.delete(voice);voice.disconnect();tone.disconnect();gain.disconnect();};
-  startVoice(voice,time,time+duration+.82);
+  startVoice(voice,time,time+duration+release*5.47);
 }
 
 function createMusicBuses(){
@@ -185,9 +192,9 @@ export function setMusicScene(scene){
   sceneTone.gain.setTargetAtTime(mix.brightness,now,.6);
 }
 
-function scheduleBar(notes,time){
+function scheduleBar(notes,time,shortRelease=false){
   for(const [offset,note,volume,part='harmony',held=1.35] of notes){
-    playPiano(note,time+offset*beat,volume,held*beat,partBuses[part]);
+    playPiano(note,time+offset*beat,volume,held*beat,partBuses[part],shortRelease&&held<1?.071:.15);
   }
 }
 
@@ -201,7 +208,7 @@ function schedule(){
       scheduleBar(christmasPickup,nextBarAt);
       pickupScheduled=true;
     }else{
-      scheduleBar(christmas[christmasBar],nextBarAt);
+      scheduleBar(christmas[christmasBar],nextBarAt,true);
       christmasStarted=true;
       christmasBar=(christmasBar+1)%christmas.length;
     }
