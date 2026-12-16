@@ -8,7 +8,7 @@ import './style.css';
 import { createPostcard } from './postcard.js';
 import { createGiftReveal } from './gift-reveal.js';
 import { createPlush } from './plush.js';
-import { playStarCatch, playTreeChime } from './music.js';
+import { playStarCatch, playTreeChime, setMusicScene } from './music.js';
 import { createBackground } from './background.js';
 import { createOpening } from './opening.js';
 import { createSantaFlight, santaGiftCount } from './santa.js';
@@ -361,12 +361,14 @@ const snowRub=createSnowRub();
 const snowSprinkle=createSnowSprinkle();
 
 const STAR_SKY=5, LANDING=6, CIRCLE=7, FORMING=8, READY=9;
+const musicScenes=['opening','opening','opening','opening','opening','sky','descent','clearing','forming','tree'];
 const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开星空','星尘正在散开…','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','拇指和食指张开呈 L 形，召唤圣诞老人'];
 const hint=document.querySelector('#hint');
 const chooseStarHint='靠近一颗亮星，用拇指和食指捏住它';
 let stage=0,stageAt=performance.now()/1000,formation=0,turn=0;
 function enter(next,now=performance.now()/1000){
   stage=next;
+  setMusicScene(musicScenes[next]);
   stageAt=now;
   path.length=0;
   candidate='';
@@ -450,6 +452,7 @@ function finishGiftInspection(){
   });
   activeGift=null;
   controls.enabled=true;
+  setMusicScene('tree');
 }
 function unwrap(gift){
   if(stage!==READY||activeGift||!gift||!canUnwrap(gift))return;
@@ -457,6 +460,7 @@ function unwrap(gift){
   controls.enabled=false;
   activeGift={gift,position:gift.group.position.clone(),rotation:gift.group.quaternion.clone(),
     step:0,pull:0,tear:0,since:performance.now()/1000};
+  setMusicScene('gift');
 }
 function advanceGift(now){
   if(!activeGift||activeGift.step>=3)return;
