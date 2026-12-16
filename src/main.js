@@ -825,13 +825,26 @@ enter(0);
 const video=document.querySelector('#video'), button=document.querySelector('#camera'),status=document.querySelector('#status');
 const previewToggle=document.querySelector('#preview-toggle');
 const cameraPreview=document.querySelector('#camera-preview');
-const drawHandPreview=createHandPreview(document.querySelector('#hand-preview'),HandLandmarker.HAND_CONNECTIONS);
+const handPreview=document.querySelector('#hand-preview');
+const previewMode=document.querySelector('#preview-mode');
+const drawHandPreview=createHandPreview(handPreview,HandLandmarker.HAND_CONNECTIONS);
 let previewHands=[];
 function updateHandPreview(){
+  if(handPreview.hidden)return;
   drawHandPreview(previewHands,video.videoWidth/video.videoHeight||4/3);
 }
+function setLivePreview(showLive){
+  video.hidden=!showLive;
+  handPreview.hidden=showLive;
+  const label=showLive?'切换到关键点':'切换到实拍';
+  previewMode.setAttribute('aria-label',label);
+  previewMode.title=label;
+  if(!cameraPreview.hidden)updateHandPreview();
+}
+previewMode.onclick=()=>setLivePreview(video.hidden);
 function showCameraPreview(show){
   cameraPreview.hidden=!show;
+  previewMode.hidden=!show;
   if(show)updateHandPreview();
   previewToggle.setAttribute('aria-expanded',String(show));
   const label=show?'收起摄像头预览':'展开摄像头预览';
@@ -858,6 +871,7 @@ function stopCamera(){
   video.srcObject=null;
   previewHands=[];
   showCameraPreview(false);
+  setLivePreview(false);
   previewToggle.hidden=true;
   delete button.dataset.connected;
   button.textContent='Disconnected';

@@ -1,5 +1,27 @@
 @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
 * { box-sizing: border-box; }
+#camera-preview #video:not([hidden]) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #08090e;
+  border-radius: 4px;
+  transform: scaleX(-1);
+}
+#camera-preview #video[hidden], #camera-preview #hand-preview[hidden] { display: none; }
+.camera-actions #preview-mode:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+.camera-actions #preview-mode[hidden] { display: none; }
+.camera-actions #preview-mode:hover { background: #ffffff14; }
 .scene-greeting {
   position: fixed; inset: auto 0 8vh; text-align: center; pointer-events: none;
   color: #fff1d4; font: clamp(38px,8vw,100px)/1.2 "Great Vibes","Segoe Script",Georgia,cursive;

@@ -39,6 +39,11 @@
       <button id="preview-toggle" type="button" aria-label="展开摄像头预览" aria-expanded="false" aria-controls="camera-preview" hidden>
         <span class="preview-icon" aria-hidden="true"></span>
       </button>
+      <button id="preview-mode" type="button" aria-label="切换到实拍" title="切换到实拍" aria-controls="video hand-preview" hidden>
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7h13m-3-3 3 3-3 3M17 13H4m3-3-3 3 3 3"/>
+        </svg>
+      </button>
     </div>
     <section id="camera-preview" aria-label="摄像头预览" hidden>
       <video id="video" autoplay playsinline muted hidden></video>
