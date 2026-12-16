@@ -169,3 +169,7 @@ export function playTreeChime(){
   if(!playing)return;
   for(const [i,note] of [72,79,84].entries())bell(note,context.currentTime+i*.12,.11);
 }
+
+export function playStarCatch(){
+  if(playing)bell(84,context.currentTime,.07);
+}

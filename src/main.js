@@ -8,8 +8,9 @@ import './style.css';
 import { createPostcard } from './postcard.js';
 import { createGiftReveal } from './gift-reveal.js';
 import { createPlush } from './plush.js';
-import { playTreeChime } from './music.js';
+import { playStarCatch, playTreeChime } from './music.js';
 import { createBackground } from './background.js';
+import { createOpening } from './opening.js';
 import { createSantaFlight, santaGiftCount } from './santa.js';
 import { createSnowman, createSnowGesture } from './snowman.js';
 import { createHandPreview } from './hand-preview.js';
@@ -110,6 +111,7 @@ const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.he
 const glowContext=glowCanvas.getContext('2d'),gradient=glowContext.createRadialGradient(32,32,0,32,32,32);
 gradient.addColorStop(0,'white');gradient.addColorStop(.25,'#ffffffaa');gradient.addColorStop(1,'#ffffff00');glowContext.fillStyle=gradient;glowContext.fillRect(0,0,64,64);
 const glowTexture=new THREE.CanvasTexture(glowCanvas);
+const opening=createOpening(scene,camera,renderer.domElement,glowTexture);
 function makePoints(positions,size,tint){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));return new THREE.Points(geometry,new THREE.PointsMaterial({color:tint,size,map:glowTexture,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));}
 const foliage=makePoints(needlePositions,.062,0xffffff);
 foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleColors,3));
@@ -198,9 +200,10 @@ tree.add(topStar);
 const starGlint=makePoints([0,0,0],1.2,0xd9eeff);
 starGlint.material.depthTest=false;
 topStar.add(starGlint);
-const impactTimes=[.85,1.49];
-const landingDuration=2.12;
-const ripples=impactTimes.map((time,index)=>{
+const firstContact=new THREE.Vector3(.82,.24,2.5);
+const bounceDuration=.64,settleDuration=.63;
+let fallDuration=0;
+const ripples=[0,bounceDuration].map((time,index)=>{
   const points=[];
   for(let i=0;i<320;i++){
     const angle=i/320*Math.PI*2,radius=1+(Math.random()-.5)*.12;
@@ -211,23 +214,18 @@ const ripples=impactTimes.map((time,index)=>{
   scene.add(ring);
   return {ring,time,maxRadius:index===0?1.7:1.14};
 });
-function animateLanding(elapsed){
-  const contact=.24;
-  let height=contact;
+function animateBounce(elapsed){
+  let height=firstContact.y;
   let x=0;
-  if(elapsed<impactTimes[0]){
-    const t=elapsed/impactTimes[0];
-    x=THREE.MathUtils.lerp(-3.7,.82,Math.sin(t*Math.PI/2));
-    height+=4.95*(1-t*t)+.65*Math.sin(t*Math.PI);
-  }else if(elapsed<impactTimes[1]){
-    const t=(elapsed-impactTimes[0])/(impactTimes[1]-impactTimes[0]);
-    x=.82*(1-THREE.MathUtils.smoothstep(t,0,1));
+  if(elapsed<bounceDuration){
+    const t=elapsed/bounceDuration;
+    x=firstContact.x*(1-THREE.MathUtils.smoothstep(t,0,1));
     height+=4*.88*t*(1-t);
   }else{
-    const t=Math.min(1,(elapsed-impactTimes[1])/(landingDuration-impactTimes[1]));
+    const t=Math.min(1,(elapsed-bounceDuration)/settleDuration);
     height+=.42*Math.sin(t*Math.PI/2);
   }
-  movingStar.position.set(x,height,2.5);
+  movingStar.position.set(x,height,firstContact.z);
 }
 const basePositions=[];for(let i=0;i<900;i++){const a=i/900*Math.PI*2;basePositions.push(Math.cos(a)*2.45,.03,Math.sin(a)*2.45);}
 const baseGlow=makePoints(basePositions,.045,0xb8dfff);scene.add(baseGlow);
@@ -339,11 +337,14 @@ ground.material.transparent=true;
 // gl_FragCoord starts at the bottom: keep mountains above 29% untouched.
 ground.material.depthWrite=false;
 const snowViewportHeight={value:1};
+const snowReveal={value:0};
 ground.material.onBeforeCompile=shader=>{
   shader.uniforms.snowViewportHeight=snowViewportHeight;
-  shader.fragmentShader='uniform float snowViewportHeight;\n'+shader.fragmentShader;
+  shader.uniforms.snowReveal=snowReveal;
+  shader.fragmentShader='uniform float snowViewportHeight, snowReveal;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
-    diffuseColor.a *= 1.0 - smoothstep(0.21, 0.29, gl_FragCoord.y / snowViewportHeight);
+    float snowY = gl_FragCoord.y / snowViewportHeight + (1.0 - snowReveal) * 0.31;
+    diffuseColor.a *= 1.0 - smoothstep(0.21, 0.29, snowY);
     if (diffuseColor.a < 0.001) discard;
     #include <alphatest_fragment>
   `);
@@ -359,27 +360,41 @@ const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xe0eeff,siz
 const snowRub=createSnowRub();
 const snowSprinkle=createSnowSprinkle();
 
-// Browser-provided serif fonts only: no proprietary font is bundled or distributed.
-const digitGeo=new THREE.BufferGeometry();
-const digitPositions=new Float32Array(6000*3);
-digitGeo.setAttribute('position',new THREE.BufferAttribute(digitPositions,3));
-const digits=new THREE.Points(digitGeo,new THREE.PointsMaterial({color:0xdec9ff,size:.04,map:glowTexture,depthWrite:false,blending:THREE.AdditiveBlending,transparent:true,opacity:.85}));
-digits.visible=false;scene.add(digits);
-const target=new Float32Array(digitPositions.length);
-function setShape(shape){
-  tree.visible=shape==='tree';digits.visible=!tree.visible;
-  if(tree.visible)return;
-  const canvas=document.createElement('canvas');canvas.width=400;canvas.height=500;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  ctx.font='bold 430px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(shape,200,265);
-  const data=ctx.getImageData(0,0,400,500).data, samples=[];
-  for(let y=0;y<500;y+=2)for(let x=0;x<400;x+=2)if(data[(y*400+x)*4+3]>128)samples.push([x,y]);
-  for(let i=0;i<target.length;i+=3){const [x,y]=samples[Math.floor(Math.random()*samples.length)];target[i]=(x-200)/100;target[i+1]=(500-y)/100;target[i+2]=(Math.random()-.5)*.22;}
+const STAR_SKY=5, LANDING=6, CIRCLE=7, FORMING=8, READY=9;
+const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开星空','星尘正在散开…','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','拇指和食指张开呈 L 形，召唤圣诞老人'];
+const hint=document.querySelector('#hint');
+const chooseStarHint='靠近一颗亮星，用拇指和食指捏住它';
+let stage=0,stageAt=performance.now()/1000,formation=0,turn=0;
+function enter(next,now=performance.now()/1000){
+  stage=next;
+  stageAt=now;
+  path.length=0;
+  candidate='';
+  anchor=null;
+  hint.textContent=hints[next];
+  if(next===0){
+    if(controls.enabled){
+      controls.enableDamping=false;
+      controls.update();
+      controls.enableDamping=true;
+    }
+    controls.enabled=false;
+    opening.reset();
+  }else if(next<4)opening.showDigit(String(next));
+  else if(next===4)opening.gather(now);
+  else if(next===STAR_SKY)opening.expand(now);
+  else if(next===LANDING)fallDuration=opening.startFall(now);
+  else if(next===CIRCLE){
+    opening.finish();
+    controls.target.copy(opening.groundAim);
+    controls.enabled=true;
+  }
 }
-const LANDING=6, CIRCLE=7, FORMING=8, READY=9;
-const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开天地','拇指和食指捏合，唤落星星','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','拇指和食指张开呈 L 形，召唤圣诞老人'];
-let stage=0,stageAt=performance.now()/1000,world=0,formation=0,turn=0;
-function enter(next){stage=next;stageAt=performance.now()/1000;path.length=0;candidate='';anchor=null;document.querySelector('#hint').textContent=hints[stage];if(stage>0&&stage<4)setShape(String(stage));if(stage===4)for(let i=0;i<target.length;i++)target[i]=(Math.random()-.5)*.15+(i%3===1?2.5:0);}
+
+function confirmStar(){
+  hint.textContent='抓住了！';
+  playStarCatch();
+}
 const gifts=[];let lastGift=-10;
 const plush=createPlush(scene,makePoints);
 const giftToolbar=document.querySelector('.gift-toolbar');
@@ -676,9 +691,26 @@ snowmanHint.setAttribute('role','status');
 snowmanButton.after(snowmanHint);
 snowmanButton.onclick=()=>{if(stage===READY)snowman.advance(performance.now()/1000);};
 santaButton.onclick=()=>{if(stage===READY)santa.start(performance.now()/1000);};
-function advance(){if(stage===CIRCLE)spiralDirection=1;if(stage<LANDING||stage===CIRCLE)enter(stage+1);else if(stage===READY)dropGift(performance.now()/1000);}
+function advance(){
+  const now=performance.now()/1000;
+  if(stage<STAR_SKY)enter(stage+1,now);
+  else if(stage===STAR_SKY){
+    if(opening.demoCapture(now))confirmStar();
+  }else if(stage===CIRCLE){
+    spiralDirection=1;
+    enter(FORMING,now);
+  }else if(stage===READY)dropGift(now);
+}
 document.querySelector('#next').onclick=advance;
-document.querySelector('#reset').onclick=()=>{finishGiftInspection();santa.reset();snowRub.reset();snowSprinkle.clear();gifts.forEach(disposeGift);gifts.length=0;world=formation=0;turn=0;lastGift=-10;enter(0);};
+document.querySelector('#reset').onclick=()=>{finishGiftInspection();santa.reset();snowRub.reset();snowSprinkle.clear();gifts.forEach(disposeGift);gifts.length=0;formation=0;turn=0;lastGift=-10;enter(0);};
+const sceneCanvas=renderer.domElement;
+sceneCanvas.addEventListener('pointermove',event=>{
+  if(event.isPrimary&&stage===STAR_SKY)opening.mouse(event,performance.now()/1000);
+});
+sceneCanvas.addEventListener('pointerleave',()=>opening.clearPointer('mouse'));
+sceneCanvas.addEventListener('click',event=>{
+  if(stage===STAR_SKY&&opening.mouse(event,performance.now()/1000,true))confirmStar();
+});
 addEventListener('keydown',event=>{
   if(activeGift&&event.key==='Escape'){finishGiftInspection();return;}
   if(activeGift&&event.code==='Space'&&!document.querySelector('dialog[open]')){
@@ -690,7 +722,7 @@ addEventListener('keydown',event=>{
   if(event.code!=='Space'||event.defaultPrevented||document.querySelector('dialog[open]'))return;
   if(event.target instanceof Element&&event.target.closest('button,input,textarea,select,summary,[contenteditable]'))return;
   event.preventDefault();
-  advance();
+  if(!event.repeat)advance();
 });
 let candidate='',since=0,lastSeen=0,anchor=null,lastIndexPose=-Infinity,activeHand='';
 let starFlash=0;
@@ -714,7 +746,7 @@ function circleDirection(samples){
   return Math.abs(sweep)>4.35&&Math.abs(sweep)>travel*.76&&closure<1.55*radius/(samples.length-1)?Math.sign(sweep):0;
 }
 let spiralDirection=1;
-function observe(p,now){if(!p){snowRub.reset();candidate='';path.length=0;anchor=null;document.querySelector('#gesture').textContent='请将单手放入画面';return;}
+function observe(p,now){if(!p){opening.clearPointer('hand');snowRub.reset();candidate='';path.length=0;anchor=null;document.querySelector('#gesture').textContent='请将单手放入画面';return;}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),palm=dist(p[0],p[9]);
 const fingers=[8,12,16,20].map(t=>dist(p[t],p[0])>dist(p[t-2],p[0])+palm*.18);
 const [index,middle]=fingers;
@@ -736,7 +768,7 @@ if(sprinkle){
   snowSprinkle.emit(sprinkle);
   pose='sprinkle';
 }
-if(stage===5&&pinched)pose='pinch';
+if(stage===STAR_SKY&&pinched)pose='pinch';
 if(stage===READY&&pose==='1'&&dist(p[4],p[5])>palm*.73&&dist(p[4],p[8])>palm*.85)pose='santa';
 if(now-lastSeen>.35){candidate='';path.length=0;anchor=null;}lastSeen=now;
 if(candidate!==pose){candidate=pose;since=now;}
@@ -747,8 +779,12 @@ if(dressSnowman){
   if(now-since>=.3)snowman.advance(now);
   return;
 }
-const expected=['1','2','3','fist','open','pinch'][stage];
-if(expected===pose&&pose&&now-since>(stage===5?.13:.55)&&now-stageAt>(stage===5?.25:.85)){advance();return;}
+const expected=['1','2','3','fist','open'][stage];
+if(expected===pose&&pose&&now-since>.55&&now-stageAt>.85){enter(stage+1,now);return;}
+if(stage===STAR_SKY){
+  if(opening.hand(p,video.videoWidth/video.videoHeight||4/3,now))confirmStar();
+  return;
+}
 if(stage===CIRCLE){
   if(pose==='1'&&!pinched){
     lastIndexPose=now;
@@ -850,7 +886,14 @@ button.onclick=async()=>{
   }catch(error){stopCamera();status.textContent='无法开启摄像头，可在 Help 中使用键鼠演示。';console.warn('Camera startup failed',error);}
   finally{button.disabled=false;}
 };
-function resize(){renderer.setSize(innerWidth,innerHeight);snowViewportHeight.value=renderer.domElement.height;backdrop.resize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);
+  snowViewportHeight.value=renderer.domElement.height;
+  backdrop.resize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  opening.resize(innerWidth,innerHeight,renderer.getPixelRatio());
+}
 addEventListener('resize',resize);resize();
 addEventListener('pagehide',()=>{stopCamera();landmarker?.close();});
 function renderScene(){
@@ -864,8 +907,8 @@ renderer.setAnimationLoop(now=>{
   const dt=Math.min((now-previous)/1000,.05);previous=now;
   for(let i=1;i<snowPositions.length;i+=3){snowPositions[i]-=dt*.5;if(snowPositions[i]<0)snowPositions[i]=13;}
   snowGeo.attributes.position.needsUpdate=true;
-  if(digits.visible){for(let i=0;i<digitPositions.length;i++)digitPositions[i]+=(target[i]-digitPositions[i])*(1-Math.exp(-dt*5));digitGeo.attributes.position.needsUpdate=true;}
-  if(enabled&&video.readyState>=2&&video.currentTime!==lastVideoTime&&now-lastDetection>(stage===CIRCLE?38:65)){
+  const trackingInterval=stage===CIRCLE||(stage===STAR_SKY&&opening.phase==='selecting')?38:65;
+  if(enabled&&video.readyState>=2&&video.currentTime!==lastVideoTime&&now-lastDetection>trackingInterval){
     lastVideoTime=video.currentTime;lastDetection=now;
     try{
       const result=landmarker.detectForVideo(video,now);
@@ -874,7 +917,7 @@ renderer.setAnimationLoop(now=>{
       const right=result.handedness.findIndex(hand=>hand[0]?.categoryName==='Right');
       const selected=right>=0?right:0;
       const hand=result.handedness[selected]?.[0]?.categoryName??'';
-      if(hand!==activeHand){snowRub.reset();candidate='';path.length=0;anchor=null;activeHand=hand;}
+      if(hand!==activeHand){opening.clearPointer('hand');snowRub.reset();candidate='';path.length=0;anchor=null;activeHand=hand;}
       const canBuildSnowman=stage===READY&&snowman.count<3;
       const didScoop=canBuildSnowman&&snowGesture.update(result.landmarks,now/1000,video.videoWidth/video.videoHeight||4/3);
       if(canBuildSnowman&&(result.landmarks.length===2||snowGesture.armed)){
@@ -890,16 +933,24 @@ renderer.setAnimationLoop(now=>{
     catch(error){stopCamera();status.textContent=`追踪失败：${error.message}`;}
   }
   const seconds=now/1000;
-  world+=((stage>=5?1:0)-world)*(1-Math.exp(-dt*.9));renderer.setClearColor(new THREE.Color(0x08162f).multiplyScalar(world));scene.fog.density=.025*world;scene.fog.color.copy(new THREE.Color(0x08162f).multiplyScalar(world));ground.visible=world>.001;ground.material.opacity=world;snow.visible=world>.01;snow.material.opacity=world*.7;aurora.material.uniforms.time.value=seconds;aurora.material.uniforms.fade.value=world;
+  const previousOpeningPhase=opening.phase;
+  if(stage<=LANDING)opening.update(seconds,dt);
+  if(stage===STAR_SKY){
+    if(opening.phase==='selecting'&&previousOpeningPhase!=='selecting')hint.textContent=chooseStarHint;
+    if(opening.phase==='captured'&&opening.captureComplete)enter(LANDING,seconds);
+  }
   const elapsed=Math.max(0,seconds-stageAt);
   formation=stage===FORMING?Math.min(1,elapsed/9):stage===READY?1:0;
   tree.visible=formation>0;
-  digits.visible=stage>0&&stage<5;
   baseGlow.visible=stage>=FORMING;
   spiral.visible=stage===FORMING;
-  movingStar.visible=stage>=LANDING&&stage<=FORMING;
+  const captured=stage===STAR_SKY&&opening.phase==='captured';
+  movingStar.visible=captured||(stage>=LANDING&&stage<=FORMING);
+  movingStar.scale.setScalar(captured?THREE.MathUtils.lerp(.05,1,opening.captureProgress):1);
+  let landscape=Number(stage>=CIRCLE);
+  const timeSinceContact=elapsed-fallDuration;
   for(const {ring,time,maxRadius} of ripples){
-    const age=elapsed-time;
+    const age=timeSinceContact-time;
     ring.visible=stage===LANDING&&age>=0&&age<.62;
     if(ring.visible){
       const progress=age/.62;
@@ -907,9 +958,14 @@ renderer.setAnimationLoop(now=>{
       ring.material.opacity=.88*(1-progress)**1.4;
     }
   }
-  if(stage===LANDING||stage===CIRCLE){
-    animateLanding(stage===LANDING?elapsed:landingDuration);
-    if(stage===LANDING&&elapsed>=landingDuration)enter(CIRCLE);
+  if(captured){
+    movingStar.position.copy(opening.capturedPosition);
+  }else if(stage===LANDING){
+    landscape=opening.fall(elapsed,firstContact,movingStar.position);
+    if(timeSinceContact>=0)animateBounce(timeSinceContact);
+    if(timeSinceContact>=bounceDuration+settleDuration)enter(CIRCLE,seconds);
+  }else if(stage===CIRCLE){
+    animateBounce(bounceDuration+settleDuration);
   }else if(stage===FORMING){
     const sample=formation*(spiralSamples-1),index=Math.floor(sample);
     const trailLength=Math.min(index+1,860);
@@ -938,6 +994,15 @@ renderer.setAnimationLoop(now=>{
     }
   }
   movingStar.quaternion.copy(camera.quaternion);
+  const groundFade=THREE.MathUtils.smoothstep(landscape,.42,.92);
+  const snowFade=THREE.MathUtils.smoothstep(landscape,.73,1);
+  scene.fog.density=.025*landscape;
+  scene.fog.color.setHex(0x08162f).multiplyScalar(landscape);
+  ground.visible=groundFade>0;
+  ground.material.opacity=groundFade;
+  snowReveal.value=groundFade;
+  snow.visible=snowFade>0;
+  snow.material.opacity=snowFade*.7;
   foliage.geometry.setDrawRange(0,Math.floor(formation*count));
   needleSparkles.forEach(({points,count},index)=>{
     points.geometry.setDrawRange(0,Math.floor(formation*count));
@@ -1030,8 +1095,8 @@ renderer.setAnimationLoop(now=>{
     }
   }
   aurora.visible=false;
-  backdrop.update(seconds,world);
-  controls.update();
+  backdrop.update(seconds,landscape);
+  if(stage>=CIRCLE)controls.update();
   updateGiftInspection(seconds);
   renderScene();
   snowSprinkle.render(renderer,dt);
