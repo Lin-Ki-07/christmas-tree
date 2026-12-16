@@ -1,5 +1,15 @@
 # Third-party notices
 
+## Piano samples
+
+The acoustic grand piano MP3s in `public/audio/piano` are an unmodified subset of the
+[FluidR3 GM samples rendered by the MIDI.js Soundfonts project](https://github.com/gleitz/midi-js-soundfonts/tree/044fab8e1456bfafc5776e86dfd6bb8697149aef/FluidR3_GM/acoustic_grand_piano-mp3).
+FluidR3 GM is by Frank Wen. The MIDI.js Soundfonts project credits the source soundfont and lists
+[Creative Commons Attribution 3.0 United States](https://creativecommons.org/licenses/by/3.0/us/)
+for this collection in its [license notes](https://github.com/gleitz/midi-js-soundfonts/blob/044fab8e1456bfafc5776e86dfd6bb8697149aef/README.md#soundfonts-available).
+
+## Aurora curtain shader
+
 The aurora curtain shader in `src/background.js` is adapted from
 [Aurora Noël](https://github.com/wdaaaa/aurora-noel), `src/sky.js`.
 The terrain drawing and integration are modified for this project.
