@@ -128,6 +128,47 @@ button:focus-visible, summary:focus-visible { outline: 2px solid #f5d78b; outlin
 .gift-toolbar button + button::before { content: ''; position: absolute; left: 0; height: 12px; border-left: 1px solid #d0d9d86b; }
 .sound { margin-inline-start: auto; display: grid; justify-items: end; }
 #music-status { color: #fff4de; font-size: 12px; }
+
+/* The photo field leaves the scene visible and only the frames receive clicks. */
+#photo-field { position: fixed; inset: min(17vh, 110px) 0 68px; z-index: 3; pointer-events: none; display: grid; place-items: center; }
+#photo-field[hidden] { display: none; }
+#photo-deck {
+  width: min(670px, 84vw); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 2.8vw, 34px); align-items: center; justify-items: center;
+}
+#photo-deck[data-count="1"] { grid-template-columns: minmax(0, 220px); justify-content: center; }
+#photo-deck:is([data-count="2"], [data-count="4"]) { grid-template-columns: repeat(2, minmax(0, 210px)); justify-content: center; }
+.photo-slot { width: 100%; display: grid; place-items: center; }
+.scene-photo, .scene-photo:hover:not(:disabled) {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3;
+  padding: clamp(4px, 1vw, 8px); border-radius: 2px; border: 1px solid #cbb58de0;
+  background: #f1e9d8; box-shadow: 0 7px 24px #0009;
+}
+#photo-field:not([inert]) .scene-photo { pointer-events: auto; }
+.scene-photo:hover:not(:disabled), .scene-photo:focus-visible { box-shadow: 0 0 0 2px #ffe2a5, 0 8px 24px #000b; }
+.scene-photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+#photo-viewer {
+  padding: 0; border: 1px solid #d1bc8c90; border-radius: 8px;
+  background: #0b1927; color: #fff4de; max-width: min(94vw, 1100px); max-height: 91dvh;
+}
+#photo-viewer::backdrop { background: #040b16ce; }
+#photo-viewer figure { margin: 0; padding: clamp(9px, 2vw, 18px); display: grid; gap: 8px; }
+#photo-viewer button { justify-self: end; min-height: 38px; }
+#photo-viewer img { display: block; max-width: 100%; max-height: 72dvh; width: auto; height: auto; margin: auto; object-fit: contain; }
+#photo-viewer figcaption { max-width: min(85vw, 1020px); text-align: center; overflow-wrap: anywhere; }
+body[data-photo-gallery] :is(.scene-greeting, .reveal-keepsakes, .camera-controls) { visibility: hidden; }
+body[data-photo-gallery] .gift-toolbar > :not(#photo-toggle) { display: none; }
+body[data-photo-gallery] #photo-toggle { padding-inline-start: 0; }
+body[data-photo-gallery] #photo-toggle::before { display: none; }
+@media (max-width: 620px) {
+  .gift-toolbar:not([hidden]) { gap: 0 8px; }
+  .gift-toolbar button + button { padding-inline-start: 8px; }
+  #photo-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 1/1) {
+  #photo-deck { width: min(490px, 65vw); gap: 10px 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scene-photo, .scene-photo:hover:not(:disabled) { width: min(100%, 32dvh); }
+}
 .postcard { width: min(560px, 94vw); max-height: 90vh; color: #fff4de; background: #102637; border: 1px solid #a3b8bb; border-radius: 16px; }
 .postcard::backdrop { background: #06111bc9; }
 .postcard label { display: grid; gap: 3px; margin: 8px 0; }

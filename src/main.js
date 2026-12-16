@@ -15,6 +15,7 @@ import { createSantaFlight, santaGiftCount } from './santa.js';
 import { createSnowman, createSnowGesture } from './snowman.js';
 import { createHandPreview } from './hand-preview.js';
 import { createSnowRub, createSnowSprinkle } from './snow-sprinkle.js';
+import { createPhotoGallery, scatterPhotoParticles } from './photo-gallery.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -117,6 +118,8 @@ const foliage=makePoints(needlePositions,.062,0xffffff);
 foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleColors,3));
 // Opaque needle cores occlude the sky while the silhouette stays granular.
 foliage.material.setValues({vertexColors:true,transparent:false,alphaTest:.29,depthWrite:true,blending:THREE.NormalBlending});
+const photoSpread={value:0};
+scatterPhotoParticles(foliage,photoSpread,true);
 needles.add(foliage);
 // Sample the needle clusters so the lights follow the branches as the tree turns.
 const sparkleGroups=Array.from({length:7},()=>[]);
@@ -134,13 +137,15 @@ for(let branch=0;branch<branches;branch++){
 const needleSparkles=sparkleGroups.map((positions,index)=>{
   const tint=index===0?0xfff2d8:index%2===0?0xffebba:0xe0f3ff;
   const points=makePoints(positions,index===0?.037:.092,tint);
+  scatterPhotoParticles(points,photoSpread);
   needles.add(points);
   return {points,count:positions.length/3};
 });
 const twigGeometry=new THREE.BufferGeometry();
 twigGeometry.setAttribute('position',new THREE.Float32BufferAttribute(twigPositions,3));
 twigGeometry.setAttribute('color',new THREE.Float32BufferAttribute(twigColors,3));
-needles.add(new THREE.LineSegments(twigGeometry,new THREE.LineBasicMaterial({vertexColors:true})));
+const twigs=new THREE.LineSegments(twigGeometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true}));
+needles.add(twigs);
 trunk.visible=false;
 tree.add(needles);
 const spiralPositions=[];
@@ -180,6 +185,7 @@ for(let i=0;i<silverSamples;i++){
 const silverGarland=makePoints(silverPositions,.051,0xe3f3ff);
 silverGarland.material.opacity=.68;
 garland.add(silverGarland);
+for(const points of garland.children)scatterPhotoParticles(points,photoSpread);
 const starShape=new THREE.Shape();
 for(let i=0;i<10;i++){
   const angle=Math.PI/2+i*Math.PI/5, radius=i%2===0?.23:.095;
@@ -359,11 +365,15 @@ const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THR
 const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xe0eeff,size:.035,map:glowTexture,transparent:true,opacity:.7}));scene.add(snow);
 const snowRub=createSnowRub();
 const snowSprinkle=createSnowSprinkle();
+const photoGallery=createPhotoGallery(camera,controls,tree,photoSpread);
+const treeDecorations=tree.children.filter(child=>![trunk,needles,garland,topStar].includes(child));
+const decorationScales=treeDecorations.map(child=>child.scale.clone());
 
 const STAR_SKY=5, LANDING=6, CIRCLE=7, FORMING=8, READY=9;
 const musicScenes=['opening','opening','opening','opening','opening','spreading','descent','clearing','forming','tree'];
 const hints=['比出 1，唤醒星尘','比出 2，让星光流动','比出 3，完成序章','握拳，将星尘聚拢','张开手掌，展开星空','星尘正在散开…','星星正在落下…','松开拇指，用食指画圈','星光正在凝聚…','拇指和食指张开呈 L 形，召唤圣诞老人'];
 const hint=document.querySelector('#hint');
+const nextButton=document.querySelector('#next');
 const chooseStarHint='靠近一颗亮星，用拇指和食指捏住它';
 let stage=0,stageAt=performance.now()/1000,formation=0,turn=0;
 function enter(next,now=performance.now()/1000){
@@ -416,7 +426,18 @@ const showPostcard=createPostcard(()=>{
   return snapshot;
 });
 cardButton.onclick=()=>showPostcard(giftWish);
-const revealGift=createGiftReveal();
+const photoToggle=photoGallery.toggle;
+photoToggle.onclick=()=>{
+  if(stage!==READY||activeGift)return;
+  if(photoGallery.toggleGallery()){
+    snowRub.reset();
+    snowGesture.reset();
+    anchor=null;
+    candidate='';
+    path.length=0;
+  }
+};
+const revealGift=createGiftReveal(()=>photoGallery.active);
 function canUnwrap(gift){
   return gift.opened===undefined&&gift.group.visible&&gift.group.scale.x>.98
     &&gift.group.position.y<=gift.floor+.01&&Math.abs(gift.velocity)<.06;
@@ -455,7 +476,7 @@ function finishGiftInspection(){
   setMusicScene('tree');
 }
 function unwrap(gift){
-  if(stage!==READY||activeGift||!gift||!canUnwrap(gift))return;
+  if(stage!==READY||activeGift||photoGallery.active||!gift||!canUnwrap(gift))return;
   revealGift.hide();
   controls.enabled=false;
   activeGift={gift,position:gift.group.position.clone(),rotation:gift.group.quaternion.clone(),
@@ -568,7 +589,7 @@ renderer.domElement.addEventListener('pointercancel',()=>{giftPointer=null;});
 renderer.domElement.addEventListener('pointerup',event=>{
   const start=giftPointer;
   giftPointer=null;
-  if(stage!==READY||start?.id!==event.pointerId)return;
+  if(stage!==READY||photoGallery.active||start?.id!==event.pointerId)return;
   const movement=Math.hypot(event.clientX-start.x,event.clientY-start.y);
   if(start.tear!==undefined)return;
   if(start.pull!==undefined){
@@ -693,8 +714,8 @@ const snowmanLabels=['堆雪球底座','堆雪人身体','放上雪人头','戴�
 const snowmanHint=document.createElement('p');
 snowmanHint.setAttribute('role','status');
 snowmanButton.after(snowmanHint);
-snowmanButton.onclick=()=>{if(stage===READY)snowman.advance(performance.now()/1000);};
-santaButton.onclick=()=>{if(stage===READY)santa.start(performance.now()/1000);};
+snowmanButton.onclick=()=>{if(stage===READY&&!photoGallery.active)snowman.advance(performance.now()/1000);};
+santaButton.onclick=()=>{if(stage===READY&&!photoGallery.active)santa.start(performance.now()/1000);};
 function advance(){
   const now=performance.now()/1000;
   if(stage<STAR_SKY)enter(stage+1,now);
@@ -703,10 +724,10 @@ function advance(){
   }else if(stage===CIRCLE){
     spiralDirection=1;
     enter(FORMING,now);
-  }else if(stage===READY)dropGift(now);
+  }else if(stage===READY&&!photoGallery.active)dropGift(now);
 }
-document.querySelector('#next').onclick=advance;
-document.querySelector('#reset').onclick=()=>{finishGiftInspection();santa.reset();snowRub.reset();snowSprinkle.clear();gifts.forEach(disposeGift);gifts.length=0;formation=0;turn=0;lastGift=-10;enter(0);};
+nextButton.onclick=advance;
+document.querySelector('#reset').onclick=()=>{photoGallery.reset();finishGiftInspection();santa.reset();snowRub.reset();snowSprinkle.clear();gifts.forEach(disposeGift);gifts.length=0;formation=0;turn=0;lastGift=-10;enter(0);};
 const sceneCanvas=renderer.domElement;
 sceneCanvas.addEventListener('pointermove',event=>{
   if(event.isPrimary&&stage===STAR_SKY)opening.mouse(event,performance.now()/1000);
@@ -716,6 +737,7 @@ sceneCanvas.addEventListener('click',event=>{
   if(stage===STAR_SKY&&opening.mouse(event,performance.now()/1000,true))confirmStar();
 });
 addEventListener('keydown',event=>{
+  if(photoGallery.active)return;
   if(activeGift&&event.key==='Escape'){finishGiftInspection();return;}
   if(activeGift&&event.code==='Space'&&!document.querySelector('dialog[open]')){
     if(event.target instanceof Element&&event.target.closest('button,input,textarea,select,summary'))return;
@@ -936,16 +958,20 @@ renderer.setAnimationLoop(now=>{
       const selected=right>=0?right:0;
       const hand=result.handedness[selected]?.[0]?.categoryName??'';
       if(hand!==activeHand){opening.clearPointer('hand');snowRub.reset();candidate='';path.length=0;anchor=null;activeHand=hand;}
-      const canBuildSnowman=stage===READY&&snowman.count<3;
-      const didScoop=canBuildSnowman&&snowGesture.update(result.landmarks,now/1000,video.videoWidth/video.videoHeight||4/3);
-      if(canBuildSnowman&&(result.landmarks.length===2||snowGesture.armed)){
-        snowRub.reset();
-        candidate='';path.length=0;anchor=null;
-        if(didScoop)snowman.advance(now/1000);
-        document.querySelector('#gesture').textContent=result.landmarks.length===2?'已识别双手':'请让两只手都留在画面里';
+      if(photoGallery.active){
+        document.querySelector('#gesture').textContent='正在看照片';
       }else{
-        snowGesture.reset();
-        observe(result.landmarks[selected],now/1000);
+        const canBuildSnowman=stage===READY&&snowman.count<3;
+        const didScoop=canBuildSnowman&&snowGesture.update(result.landmarks,now/1000,video.videoWidth/video.videoHeight||4/3);
+        if(canBuildSnowman&&(result.landmarks.length===2||snowGesture.armed)){
+          snowRub.reset();
+          candidate='';path.length=0;anchor=null;
+          if(didScoop)snowman.advance(now/1000);
+          document.querySelector('#gesture').textContent=result.landmarks.length===2?'已识别双手':'请让两只手都留在画面里';
+        }else{
+          snowGesture.reset();
+          observe(result.landmarks[selected],now/1000);
+        }
       }
     }
     catch(error){stopCamera();status.textContent=`追踪失败：${error.message}`;}
@@ -963,6 +989,7 @@ renderer.setAnimationLoop(now=>{
   const elapsed=Math.max(0,seconds-stageAt);
   formation=stage===FORMING?Math.min(1,elapsed/9):stage===READY?1:0;
   tree.visible=formation>0;
+  photoGallery.update(now);
   baseGlow.visible=stage>=FORMING;
   spiral.visible=stage===FORMING;
   const captured=stage===STAR_SKY&&opening.phase==='captured';
@@ -1033,9 +1060,12 @@ renderer.setAnimationLoop(now=>{
   const grownBranches=formation*branches;
   const visibleTwigs=twigBranches.filter(branch=>branch<grownBranches).length;
   twigGeometry.setDrawRange(0,visibleTwigs*4);
-  const trunkGrowth=THREE.MathUtils.smoothstep(formation,.01,.18);
+  const solidTree=1-THREE.MathUtils.smoothstep(photoSpread.value,0,.58);
+  twigs.material.opacity=solidTree;
+  twigs.visible=solidTree>0;
+  const trunkGrowth=THREE.MathUtils.smoothstep(formation,.01,.18)*solidTree;
   trunk.visible=trunkGrowth>0;
-  trunk.scale.y=trunkGrowth;
+  trunk.scale.set(solidTree,trunkGrowth,solidTree);
   trunk.position.y=trunkHeight*trunkGrowth/2;
   const litSamples=Math.floor(formation*(spiralSamples-1))+1;
   garland.visible=formation>0;
@@ -1047,10 +1077,13 @@ renderer.setAnimationLoop(now=>{
     ? THREE.MathUtils.smoothstep(Math.max(0,seconds-stageAt),0,3.2)
     : 0;
   silverGarland.geometry.setDrawRange(0,Math.floor(silverProgress*silverSamples)*sparksPerSample);
-  tree.children.forEach(child=>{if(child!==needles&&child!==trunk&&child!==topStar&&child!==garland)child.visible=child.position.y<formation*5.2;});
-  topStar.visible=stage===READY&&!movingStar.visible;
+  treeDecorations.forEach((child,index)=>{
+    child.visible=solidTree>0&&child.position.y<formation*5.2;
+    child.scale.copy(decorationScales[index]).multiplyScalar(solidTree);
+  });
+  topStar.visible=stage===READY&&!movingStar.visible&&solidTree>0;
   topStar.rotation.y=seconds*.35;
-  topStar.scale.setScalar(1+Math.sin(seconds*3)*.09);
+  topStar.scale.setScalar(solidTree*(1+Math.sin(seconds*3)*.09));
   starFlash=stage===READY?Math.max(0,starFlash-dt*1.8):0;
   const twinkle=(.5+.5*Math.sin(seconds*4.3))**9;
   const glint=Math.max(twinkle,starFlash);
@@ -1058,7 +1091,7 @@ renderer.setAnimationLoop(now=>{
   starGlint.material.size=.85+.65*glint;
   tree.rotation.y+=(turn-tree.rotation.y)*(1-Math.exp(-dt*5));
   if(stage!==READY&&snowman.count)snowman.reset();
-  snowmanButton.disabled=stage!==READY||snowman.count===4;
+  snowmanButton.disabled=stage!==READY||photoGallery.active||snowman.count===4;
   snowmanHint.hidden=stage!==READY;
   const instruction=snowman.count===4?'雪人已完成':snowman.count===3?'单手比 V，保持片刻':'';
   const snowInstruction=instruction||(snowGesture.armed?'现在把双手向内合拢':'两手入镜，先向两侧分开');
@@ -1067,13 +1100,20 @@ renderer.setAnimationLoop(now=>{
   const snowmanLabel=snowmanLabels[snowman.count];
   if(snowmanButton.textContent!==snowmanLabel)snowmanButton.textContent=snowmanLabel;
   snowman.update(seconds);
-  santaButton.disabled=stage!==READY;
+  santaButton.disabled=stage!==READY||photoGallery.active;
   santa.update(seconds);
   let stagedIndex=0;
   giftToolbar.hidden=stage!==READY;
+  photoToggle.disabled=!!activeGift;
+  nextButton.disabled=photoGallery.active;
+  if(stage===READY){
+    const readyHint=photoGallery.active?'选择照片查看大图':hints[READY];
+    if(hint.textContent!==readyHint)hint.textContent=readyHint;
+  }
   greeting.hidden=stage!==READY||seconds-stageAt<3.62;
   plush.visible=stage===READY&&seconds-stageAt>3.4;
-  unwrapButton.disabled=!!activeGift||!gifts.some(canUnwrap);
+  unwrapButton.disabled=photoGallery.active||!!activeGift||!gifts.some(canUnwrap);
+  cardButton.disabled=photoGallery.active;
   if(stage!==READY&&openedCount){
     openedCount=0;
     giftWish=undefined;
@@ -1117,7 +1157,7 @@ renderer.setAnimationLoop(now=>{
   }
   aurora.visible=false;
   backdrop.update(seconds,landscape);
-  if(stage>=CIRCLE)controls.update();
+  if(stage>=CIRCLE&&!photoGallery.active)controls.update();
   updateGiftInspection(seconds);
   renderScene();
   snowSprinkle.render(renderer,dt);

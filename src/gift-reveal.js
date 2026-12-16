@@ -1,7 +1,7 @@
 import { createSnowGlobe } from './snow-globe.js';
 import { createPopupCard } from './postcard.js';
 
-export function createGiftReveal() {
+export function createGiftReveal(isCovered) {
   const keepsakes=document.createElement('div');
   keepsakes.className='reveal-keepsakes';
   keepsakes.hidden=true;
@@ -49,7 +49,7 @@ export function createGiftReveal() {
   }
   addEventListener('pagehide',hide);
   addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!keepsakes.hidden)hide();
+    if(event.key==='Escape'&&!keepsakes.hidden&&!isCovered())hide();
   });
   return {
     show(message){

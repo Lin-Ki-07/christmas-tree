@@ -28,6 +28,17 @@
               <button id="reset" type="button">重新开始</button>
             </div>
           </div>
+          <div class="help-demo">
+            <h3>散开看照片</h3>
+            <p>可添加最多 6 张 JPG、PNG 或 WebP 照片。照片只留在当前页面。重新开始后可以继续看，关闭或刷新页面会清除。</p>
+            <p>成树后点「看照片」，用鼠标、触屏或 Tab 和 Enter 选照片。Esc 先关闭大图，再按一次聚回树。</p>
+            <div class="help-actions">
+              <button id="photo-add" type="button">添加照片</button>
+              <button id="photo-clear" type="button" disabled>清除照片</button>
+            </div>
+            <input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden>
+            <p id="photo-status" role="status"></p>
+          </div>
         </section>
       </details>
     </nav>
@@ -51,10 +62,21 @@
       <p id="gesture">单手面向摄像头</p>
     </section>
   </section>
+  <section id="photo-field" aria-label="照片" hidden inert>
+    <div id="photo-deck"></div>
+  </section>
+  <dialog id="photo-viewer" aria-label="查看大图">
+    <figure>
+      <button type="button" autofocus>关闭大图</button>
+      <img alt="">
+      <figcaption></figcaption>
+    </figure>
+  </dialog>
   <footer class="scene-footer" aria-label="场景操作">
-    <section class="gift-toolbar" aria-label="礼物与贺卡" hidden>
+    <section class="gift-toolbar" aria-label="礼物、贺卡与照片" hidden>
       <button type="button" id="unwrap">拆礼物</button>
       <button type="button" id="write-card">写贺卡</button>
+      <button type="button" id="photo-toggle" aria-expanded="false" aria-controls="photo-field">添加照片</button>
     </section>
     <div class="sound">
       <button id="music" type="button" aria-pressed="false">开启音乐</button>
