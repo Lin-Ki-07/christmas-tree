@@ -16,6 +16,8 @@ import { createSnowman, createSnowGesture } from './snowman.js';
 import { createHandPreview } from './hand-preview.js';
 import { createSnowRub, createSnowSprinkle } from './snow-sprinkle.js';
 import { createPhotoGallery, scatterPhotoParticles } from './photo-gallery.js';
+import { createFestiveBurst } from './festive-burst.js';
+import { createPhotoHandPair } from './photo-hand-pair.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -37,7 +39,8 @@ controls.update();
 scene.add(new THREE.HemisphereLight(0xb5d9ff, 0x142719, 2));
 const light = new THREE.DirectionalLight(0xffe4aa, 3);
 light.position.set(3, 7, 4); scene.add(light);
-const tree = new THREE.Group(); scene.add(tree);
+const treeOrbit = new THREE.Group(); scene.add(treeOrbit);
+const tree = new THREE.Group(); treeOrbit.add(tree);
 const trunkHeight=.82;
 const trunk = new THREE.Mesh(
   new THREE.CylinderGeometry(.065,.115,trunkHeight,11),
@@ -119,7 +122,7 @@ foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleCol
 // Opaque needle cores occlude the sky while the silhouette stays granular.
 foliage.material.setValues({vertexColors:true,transparent:false,alphaTest:.29,depthWrite:true,blending:THREE.NormalBlending});
 const photoSpread={value:0};
-scatterPhotoParticles(foliage,photoSpread,true);
+scatterPhotoParticles(foliage,photoSpread,'foliage');
 needles.add(foliage);
 // Sample the needle clusters so the lights follow the branches as the tree turns.
 const sparkleGroups=Array.from({length:7},()=>[]);
@@ -157,6 +160,7 @@ for(let i=0;i<spiralSamples;i++){
 const spiral=makePoints(spiralPositions,.055,0xe2edff);scene.add(spiral);
 const garland=new THREE.Group();
 const garlandGlow=makePoints(spiralPositions,.058,0xffc783);
+const garlandWarm=new THREE.Color(0xff9e33), garlandOriginal=garlandGlow.material.color.clone();
 garlandGlow.material.opacity=.52;
 const bulbSpacing=19;
 const bulbPositions=[];
@@ -185,7 +189,7 @@ for(let i=0;i<silverSamples;i++){
 const silverGarland=makePoints(silverPositions,.051,0xe3f3ff);
 silverGarland.material.opacity=.68;
 garland.add(silverGarland);
-for(const points of garland.children)scatterPhotoParticles(points,photoSpread);
+const garlandLightSizes=garland.children.map(points=>points.material.size);
 const starShape=new THREE.Shape();
 for(let i=0;i<10;i++){
   const angle=Math.PI/2+i*Math.PI/5, radius=i%2===0?.23:.095;
@@ -365,9 +369,23 @@ const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THR
 const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xe0eeff,size:.035,map:glowTexture,transparent:true,opacity:.7}));scene.add(snow);
 const snowRub=createSnowRub();
 const snowSprinkle=createSnowSprinkle();
-const photoGallery=createPhotoGallery(camera,controls,tree,photoSpread);
+const photoGallery=createPhotoGallery(camera,controls,tree,treeOrbit,photoSpread);
+const festiveBurst=createFestiveBurst(treeOrbit,scene,glowTexture);
+const burstStarHalo=makePoints([0,0,0],1.65,0xffb65a);
+topStar.add(burstStarHalo);
+burstStarHalo.visible=false;
+const starColors=topStar.children[0].material.clone();
+topStar.children[0].material=starColors;
+const starColor=starColors.color.clone(), starEmissive=starColors.emissive.clone();
+const warmStarColor=new THREE.Color(0xffe5a6), warmStarEmissive=new THREE.Color(0xffa344);
 const treeDecorations=tree.children.filter(child=>![trunk,needles,garland,topStar].includes(child));
 const decorationScales=treeDecorations.map(child=>child.scale.clone());
+const decorationOrigins=treeDecorations.map(child=>child.position.clone());
+const decorationTargets=treeDecorations.map((child,index)=>{
+  const yaw=Math.atan2(child.position.x,child.position.z)+(index%2===0?.38:-.42);
+  const radius=2.6+(index%4)*.45;
+  return new THREE.Vector3(Math.sin(yaw)*radius,.95+(index*7%13)*.27,Math.cos(yaw)*radius);
+});
 
 const STAR_SKY=5, LANDING=6, CIRCLE=7, FORMING=8, READY=9;
 const musicScenes=['opening','opening','opening','opening','opening','spreading','descent','clearing','forming','tree'];
@@ -709,6 +727,8 @@ const santa=createSantaFlight(scene,makePoints,(origin,index)=>{
 const santaButton=document.querySelector('#santa');
 const snowman=createSnowman(scene);
 const snowGesture=createSnowGesture();
+const photoHandPair=createPhotoHandPair();
+let usingPhotoHands=false;
 const snowmanButton=document.querySelector('#snowman');
 const snowmanLabels=['堆雪球底座','堆雪人身体','放上雪人头','戴帽子和围巾','雪人完成'];
 const snowmanHint=document.createElement('p');
@@ -727,7 +747,7 @@ function advance(){
   }else if(stage===READY&&!photoGallery.active)dropGift(now);
 }
 nextButton.onclick=advance;
-document.querySelector('#reset').onclick=()=>{photoGallery.reset();finishGiftInspection();santa.reset();snowRub.reset();snowSprinkle.clear();gifts.forEach(disposeGift);gifts.length=0;formation=0;turn=0;lastGift=-10;enter(0);};
+document.querySelector('#reset').onclick=()=>{photoHandPair.reset();usingPhotoHands=false;photoGallery.reset();finishGiftInspection();santa.reset();snowRub.reset();snowSprinkle.clear();gifts.forEach(disposeGift);gifts.length=0;formation=0;turn=0;lastGift=-10;enter(0);};
 const sceneCanvas=renderer.domElement;
 sceneCanvas.addEventListener('pointermove',event=>{
   if(event.isPrimary&&stage===STAR_SKY)opening.mouse(event,performance.now()/1000);
@@ -903,6 +923,9 @@ function stopCamera(){
   button.textContent='Disconnected';
   button.title='Connect camera';
   status.textContent='';
+  photoHandPair.reset();
+  usingPhotoHands=false;
+  photoGallery.trackHand(null,performance.now());
   observe(null,0);
 }
 button.onclick=async()=>{
@@ -958,11 +981,27 @@ renderer.setAnimationLoop(now=>{
       const selected=right>=0?right:0;
       const hand=result.handedness[selected]?.[0]?.categoryName??'';
       if(hand!==activeHand){opening.clearPointer('hand');snowRub.reset();candidate='';path.length=0;anchor=null;activeHand=hand;}
-      if(photoGallery.active){
-        document.querySelector('#gesture').textContent='正在看照片';
+      const aspect=video.videoWidth/video.videoHeight||4/3;
+      const photoHands=stage===READY&&!activeGift?photoHandPair.update(result.landmarks,now,aspect,photoGallery.expanded):null;
+      const wasUsingPhotoHands=usingPhotoHands;
+      usingPhotoHands=Boolean(photoHands?.claimed);
+      if(usingPhotoHands){
+        snowGesture.reset();
+        if(!wasUsingPhotoHands){
+          snowRub.reset();
+          anchor=null;
+          candidate='';
+          path.length=0;
+        }
+        if(photoHands.action)photoGallery.toggleGallery(false);
+        if(photoGallery.active)photoGallery.controlWithHands(photoHands.shift,now);
+        document.querySelector('#gesture').textContent=photoGallery.expanded?'双手横移旋转，合拢聚树':'两手保持捏合并拉开';
+      }else if(photoGallery.active){
+        photoGallery.trackHand(result.landmarks.length===1?result.landmarks[selected]:null,now);
+        document.querySelector('#gesture').textContent='对准照片，捏合查看';
       }else{
         const canBuildSnowman=stage===READY&&snowman.count<3;
-        const didScoop=canBuildSnowman&&snowGesture.update(result.landmarks,now/1000,video.videoWidth/video.videoHeight||4/3);
+        const didScoop=canBuildSnowman&&snowGesture.update(result.landmarks,now/1000,aspect);
         if(canBuildSnowman&&(result.landmarks.length===2||snowGesture.armed)){
           snowRub.reset();
           candidate='';path.length=0;anchor=null;
@@ -990,6 +1029,7 @@ renderer.setAnimationLoop(now=>{
   formation=stage===FORMING?Math.min(1,elapsed/9):stage===READY?1:0;
   tree.visible=formation>0;
   photoGallery.update(now);
+  festiveBurst.update(photoSpread.value,seconds,renderer.getPixelRatio());
   baseGlow.visible=stage>=FORMING;
   spiral.visible=stage===FORMING;
   const captured=stage===STAR_SKY&&opening.phase==='captured';
@@ -1063,27 +1103,40 @@ renderer.setAnimationLoop(now=>{
   const solidTree=1-THREE.MathUtils.smoothstep(photoSpread.value,0,.58);
   twigs.material.opacity=solidTree;
   twigs.visible=solidTree>0;
-  const trunkGrowth=THREE.MathUtils.smoothstep(formation,.01,.18)*solidTree;
+  const trunkProfile=.72+.28*solidTree;
+  const trunkGrowth=THREE.MathUtils.smoothstep(formation,.01,.18)*trunkProfile;
   trunk.visible=trunkGrowth>0;
-  trunk.scale.set(solidTree,trunkGrowth,solidTree);
+  trunk.scale.set(trunkProfile,trunkGrowth,trunkProfile);
   trunk.position.y=trunkHeight*trunkGrowth/2;
   const litSamples=Math.floor(formation*(spiralSamples-1))+1;
   garland.visible=formation>0;
   garland.scale.x=spiralDirection;
   garlandGlow.geometry.setDrawRange(0,litSamples);
   garlandBulbs.geometry.setDrawRange(0,Math.ceil(litSamples/bulbSpacing));
-  garlandGlow.material.opacity=.52+.07*Math.sin(seconds*1.5);
+  garlandGlow.material.opacity=.52+.07*Math.sin(seconds*1.5)+.3*photoSpread.value;
+  garlandGlow.material.color.copy(garlandOriginal).lerp(garlandWarm,photoSpread.value);
+  silverGarland.material.opacity=.68-.28*photoSpread.value;
+  garland.children.forEach((points,index)=>{
+    points.material.size=garlandLightSizes[index]*(1+.42*photoSpread.value);
+  });
   const silverProgress=stage===READY
     ? THREE.MathUtils.smoothstep(Math.max(0,seconds-stageAt),0,3.2)
     : 0;
   silverGarland.geometry.setDrawRange(0,Math.floor(silverProgress*silverSamples)*sparksPerSample);
   treeDecorations.forEach((child,index)=>{
-    child.visible=solidTree>0&&child.position.y<formation*5.2;
-    child.scale.copy(decorationScales[index]).multiplyScalar(solidTree);
+    child.visible=decorationOrigins[index].y<formation*5.2;
+    child.position.copy(decorationOrigins[index]).lerp(decorationTargets[index],photoSpread.value);
+    child.position.y+=photoSpread.value*.13*Math.sin(seconds*1.5+index);
+    child.scale.copy(decorationScales[index]).multiplyScalar(1+photoSpread.value*.45);
   });
-  topStar.visible=stage===READY&&!movingStar.visible&&solidTree>0;
+  topStar.visible=stage===READY&&!movingStar.visible;
+  topStar.position.y=5.1+.17*photoSpread.value;
+  starColors.color.copy(starColor).lerp(warmStarColor,photoSpread.value);
+  starColors.emissive.copy(starEmissive).lerp(warmStarEmissive,photoSpread.value);
+  burstStarHalo.visible=photoSpread.value>.001;
+  burstStarHalo.material.opacity=.77*photoSpread.value;
   topStar.rotation.y=seconds*.35;
-  topStar.scale.setScalar(solidTree*(1+Math.sin(seconds*3)*.09));
+  topStar.scale.setScalar((1+photoSpread.value*.32)*(1+Math.sin(seconds*3)*.09));
   starFlash=stage===READY?Math.max(0,starFlash-dt*1.8):0;
   const twinkle=(.5+.5*Math.sin(seconds*4.3))**9;
   const glint=Math.max(twinkle,starFlash);
@@ -1107,7 +1160,9 @@ renderer.setAnimationLoop(now=>{
   photoToggle.disabled=!!activeGift;
   nextButton.disabled=photoGallery.active;
   if(stage===READY){
-    const readyHint=photoGallery.active?'选择照片查看大图':hints[READY];
+    const readyHint=photoGallery.active?
+      (usingPhotoHands?'双手横移旋转，合拢聚树':enabled?'单手捏住照片查看，双手捏合控制旋转':'点照片看大图，左右拖动换图'):
+      (usingPhotoHands?'两手保持捏合并拉开':hints[READY]);
     if(hint.textContent!==readyHint)hint.textContent=readyHint;
   }
   greeting.hidden=stage!==READY||seconds-stageAt<3.62;

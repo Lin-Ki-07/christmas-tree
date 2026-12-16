@@ -30,8 +30,9 @@
           </div>
           <div class="help-demo">
             <h3>散开看照片</h3>
-            <p>可添加最多 6 张 JPG、PNG 或 WebP 照片。照片只留在当前页面。重新开始后可以继续看，关闭或刷新页面会清除。</p>
-            <p>成树后点「看照片」，用鼠标、触屏或 Tab 和 Enter 选照片。Esc 先关闭大图，再按一次聚回树。</p>
+            <p>成树后可以直接查看冬景模板。添加自己的照片会替换模板，清除后恢复模板。最多可添加 6 张 JPG、PNG 或 WebP，所选照片只留在当前页面。</p>
+            <p>成树后，两手各自捏合拇指和食指，再拉开进入相册。保持捏合一起横移可旋转，合拢可聚回树。单手指向照片并捏合可看大图，松手放回。</p>
+            <p>也可点「看照片」，拖动、横滑或用方向键换图。Esc 先关闭大图，再按一次聚回树。</p>
             <div class="help-actions">
               <button id="photo-add" type="button">添加照片</button>
               <button id="photo-clear" type="button" disabled>清除照片</button>
@@ -64,6 +65,7 @@
   </section>
   <section id="photo-field" aria-label="照片" hidden inert>
     <div id="photo-deck"></div>
+    <span id="photo-hand" aria-hidden="true" hidden></span>
   </section>
   <dialog id="photo-viewer" aria-label="查看大图">
     <figure>
@@ -76,7 +78,7 @@
     <section class="gift-toolbar" aria-label="礼物、贺卡与照片" hidden>
       <button type="button" id="unwrap">拆礼物</button>
       <button type="button" id="write-card">写贺卡</button>
-      <button type="button" id="photo-toggle" aria-expanded="false" aria-controls="photo-field">添加照片</button>
+      <button type="button" id="photo-toggle" aria-expanded="false" aria-controls="photo-field">看照片</button>
     </section>
     <div class="sound">
       <button id="music" type="button" aria-pressed="false">开启音乐</button>

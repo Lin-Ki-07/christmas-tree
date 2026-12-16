@@ -130,23 +130,29 @@ button:focus-visible, summary:focus-visible { outline: 2px solid #f5d78b; outlin
 #music-status { color: #fff4de; font-size: 12px; }
 
 /* The photo field leaves the scene visible and only the frames receive clicks. */
-#photo-field { position: fixed; inset: min(17vh, 110px) 0 68px; z-index: 3; pointer-events: none; display: grid; place-items: center; }
+#photo-field { position: fixed; inset: 0; z-index: 3; overflow: clip; pointer-events: none; }
 #photo-field[hidden] { display: none; }
 #photo-deck {
-  width: min(670px, 84vw); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 2.8vw, 34px); align-items: center; justify-items: center;
+  position: absolute; inset: 0;
+  touch-action: pan-y;
 }
-#photo-deck[data-count="1"] { grid-template-columns: minmax(0, 220px); justify-content: center; }
-#photo-deck:is([data-count="2"], [data-count="4"]) { grid-template-columns: repeat(2, minmax(0, 210px)); justify-content: center; }
-.photo-slot { width: 100%; display: grid; place-items: center; }
+.photo-slot { position: absolute; left: 50%; top: 50%; width: clamp(100px, 16vw, 208px); transform: translate(-50%, -50%); }
 .scene-photo, .scene-photo:hover:not(:disabled) {
   display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3;
   padding: clamp(4px, 1vw, 8px); border-radius: 2px; border: 1px solid #cbb58de0;
-  background: #f1e9d8; box-shadow: 0 7px 24px #0009;
+  background: linear-gradient(130deg, #fff0c7, #a46f37 49%, #f6d08d 74%, #76532f);
+  box-shadow: 0 0 0 1px #70451d, 0 0 16px #ffba5566, 0 8px 24px #0009;
 }
-#photo-field:not([inert]) .scene-photo { pointer-events: auto; }
+#photo-field:not([inert]) #photo-deck { pointer-events: auto; }
 .scene-photo:hover:not(:disabled), .scene-photo:focus-visible { box-shadow: 0 0 0 2px #ffe2a5, 0 8px 24px #000b; }
-.scene-photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.scene-photo[data-hand-target] { box-shadow: 0 0 0 2px #ffe2a5, 0 0 24px #ffe2a5b3; }
+.scene-photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; pointer-events: none; user-select: none; }
+#photo-hand {
+  position: fixed; inset: 0 auto auto 0; z-index: 2; width: 26px; height: 26px;
+  margin: -13px; border: 1px solid #b6e6f0; border-radius: 50%;
+  box-shadow: 0 0 14px #a0ddf07a; pointer-events: none;
+}
+#photo-hand.has-photo { border-color: #ffdf9a; box-shadow: 0 0 18px #ffdd91b3; }
 #photo-viewer {
   padding: 0; border: 1px solid #d1bc8c90; border-radius: 8px;
   background: #0b1927; color: #fff4de; max-width: min(94vw, 1100px); max-height: 91dvh;
@@ -156,18 +162,19 @@ button:focus-visible, summary:focus-visible { outline: 2px solid #f5d78b; outlin
 #photo-viewer button { justify-self: end; min-height: 38px; }
 #photo-viewer img { display: block; max-width: 100%; max-height: 72dvh; width: auto; height: auto; margin: auto; object-fit: contain; }
 #photo-viewer figcaption { max-width: min(85vw, 1020px); text-align: center; overflow-wrap: anywhere; }
-body[data-photo-gallery] :is(.scene-greeting, .reveal-keepsakes, .camera-controls) { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  #photo-viewer.photo-grabbed[open] { animation: photo-grab-in .22s ease-out both; }
+  @keyframes photo-grab-in { from { opacity: 0; transform: translate(var(--grab-x), var(--grab-y)) scale(.45); } }
+}
+body[data-photo-gallery] :is(.scene-greeting, .reveal-keepsakes) { visibility: hidden; }
+body[data-photo-gallery] .camera-controls { z-index: 4; }
+body[data-photo-gallery] .scene-footer { z-index: 4; }
 body[data-photo-gallery] .gift-toolbar > :not(#photo-toggle) { display: none; }
 body[data-photo-gallery] #photo-toggle { padding-inline-start: 0; }
 body[data-photo-gallery] #photo-toggle::before { display: none; }
 @media (max-width: 620px) {
   .gift-toolbar:not([hidden]) { gap: 0 8px; }
   .gift-toolbar button + button { padding-inline-start: 8px; }
-  #photo-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-height: 540px) and (min-aspect-ratio: 1/1) {
-  #photo-deck { width: min(490px, 65vw); gap: 10px 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .scene-photo, .scene-photo:hover:not(:disabled) { width: min(100%, 32dvh); }
 }
 .postcard { width: min(560px, 94vw); max-height: 90vh; color: #fff4de; background: #102637; border: 1px solid #a3b8bb; border-radius: 16px; }
 .postcard::backdrop { background: #06111bc9; }
