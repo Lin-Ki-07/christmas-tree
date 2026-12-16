@@ -4,11 +4,12 @@ import * as THREE from 'three';
 
 export function createBackground(){
  const scene=new THREE.Scene(),camera=new THREE.Camera();
- const uniforms={time:{value:0},aspect:{value:1},landscape:{value:0},skyLift:{value:0}};
+ const treeFocus={value:0};
+ const uniforms={time:{value:0},aspect:{value:1},landscape:{value:0},skyLift:{value:0},treeFocus};
  const sky=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
  vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,1.,1.);}',
  fragmentShader:`
- varying vec2 uv0;uniform float time,aspect,landscape,skyLift;
+ varying vec2 uv0;uniform float time,aspect,landscape,skyLift,treeFocus;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
  float clouds(vec2 p){return .54*noise(p)+.25*noise(p*2.1)+.12*noise(p*4.2)+.06*noise(p*8.4);}
@@ -45,6 +46,8 @@ export function createBackground(){
  c+=vec3(.37,.54,.76)*faintStars*(.37+.22*sin(time*.83+seed*381.))*smoothstep(.38,.67,uv.y);
  vec2 moon=(uv-vec2(.86,.84))*vec2(aspect,1.);float r=length(moon);c+=vec3(.65,.75,.86)*(1.-smoothstep(.012,.014,r))*.7+vec3(.08,.14,.23)*exp(-r*35.);
  vec3 night=mix(vec3(.008,.012,.025),vec3(.002,.004,.013),uv0.y);
+ float side=smoothstep(.12,.49,abs(uv0.x-.5));
+ c*=1.-treeFocus*(.17+.18*side);
  gl_FragColor=vec4(mix(night,c,landscape),1.);}
  `}));scene.add(sky);
  const terrainCanvas=document.createElement('canvas'),texture=new THREE.CanvasTexture(terrainCanvas);texture.colorSpace=THREE.SRGBColorSpace;
@@ -53,9 +56,15 @@ export function createBackground(){
  const terrainDrop={value:1.4};
  terrain.material.onBeforeCompile=shader=>{
    shader.uniforms.terrainDrop=terrainDrop;
-   shader.vertexShader='uniform float terrainDrop;\n'+shader.vertexShader;
+   shader.uniforms.treeFocus=treeFocus;
+   shader.vertexShader='uniform float terrainDrop;\nvarying float landscapeX;\n'+shader.vertexShader;
    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
-     'gl_Position=vec4(position.x,position.y-terrainDrop,1.,1.);');
+     'landscapeX=position.x; gl_Position=vec4(position.x,position.y-terrainDrop,1.,1.);');
+   shader.fragmentShader='uniform float treeFocus;\nvarying float landscapeX;\n'+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',`
+     #include <colorspace_fragment>
+     gl_FragColor.rgb*=1.-treeFocus*(.20+.17*smoothstep(.24,.98,abs(landscapeX)));
+   `);
  };
  function resize(w,h){uniforms.aspect.value=w/h;terrainCanvas.width=w;terrainCanvas.height=h;const ctx=terrainCanvas.getContext('2d');let seed=8072;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};ctx.clearRect(0,0,w,h);
  const mist=ctx.createLinearGradient(0,h*.55,0,h*.74);
@@ -139,8 +148,9 @@ export function createBackground(){
  }
  texture.needsUpdate=true;
  }
- return {scene,camera,resize,update(time,reveal){
+ return {scene,camera,resize,update(time,reveal,focus){
    uniforms.time.value=time;
+   treeFocus.value=focus;
    uniforms.landscape.value=THREE.MathUtils.smoothstep(reveal,.03,1);
    uniforms.skyLift.value=.57*(1-reveal);
    terrainDrop.value=1.4*(1-THREE.MathUtils.smoothstep(reveal,.08,1));

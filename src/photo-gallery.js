@@ -10,7 +10,7 @@ const templates = [
 
 // Each layer keeps its original geometry. The same progress drives the particles
 // and the photos, so reversing the transition also reverses their paths.
-export function scatterPhotoParticles(points, spread, kind = 'sparkle') {
+export function scatterPhotoParticles(points, spread, kind = 'sparkle', focus) {
   const foliage = kind === 'foliage';
   points.frustumCulled = false;
   points.material.onBeforeCompile = shader => {
@@ -39,9 +39,11 @@ export function scatterPhotoParticles(points, spread, kind = 'sparkle') {
       ? 'gl_PointSize = size * mix(1.0, .48 + vPhotoSeed * vPhotoSeed * .82, photoSpread);'
       : 'gl_PointSize = size * (1.0 + photoSpread * .42);');
     if (foliage) {
-      shader.fragmentShader = 'uniform float photoSpread;\nvarying float vPhotoSeed;\n' + shader.fragmentShader;
+      shader.uniforms.treeFocus = focus;
+      shader.fragmentShader = 'uniform float photoSpread, treeFocus;\nvarying float vPhotoSeed;\n' + shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
         #include <color_fragment>
+        diffuseColor.rgb *= 1.0 + treeFocus * (1.0 - photoSpread) * .66;
         vec3 tint = vec3(.055, .24, .18);
         if (vPhotoSeed > .83) tint = vec3(.84, .35, .065);
         else if (vPhotoSeed > .73) tint = vec3(.56, .045, .083);

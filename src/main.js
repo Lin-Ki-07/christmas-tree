@@ -122,7 +122,8 @@ foliage.geometry.setAttribute('color',new THREE.Float32BufferAttribute(needleCol
 // Opaque needle cores occlude the sky while the silhouette stays granular.
 foliage.material.setValues({vertexColors:true,transparent:false,alphaTest:.29,depthWrite:true,blending:THREE.NormalBlending});
 const photoSpread={value:0};
-scatterPhotoParticles(foliage,photoSpread,'foliage');
+const treeFocus={value:0};
+scatterPhotoParticles(foliage,photoSpread,'foliage',treeFocus);
 needles.add(foliage);
 // Sample the needle clusters so the lights follow the branches as the tree turns.
 const sparkleGroups=Array.from({length:7},()=>[]);
@@ -239,6 +240,9 @@ function animateBounce(elapsed){
 }
 const basePositions=[];for(let i=0;i<900;i++){const a=i/900*Math.PI*2;basePositions.push(Math.cos(a)*2.45,.03,Math.sin(a)*2.45);}
 const baseGlow=makePoints(basePositions,.045,0xb8dfff);scene.add(baseGlow);
+const treeFill=new THREE.PointLight(0xffd6a1,0,7,2);
+treeFill.position.set(0,2.1,1.55);
+scene.add(treeFill);
 const ballGeometry=new THREE.SphereGeometry(1,16,12);
 const capGeometry=new THREE.CylinderGeometry(.016,.018,.032,10);
 const cranberry=0xff5471, champagne=0xffce86, ivory=0xffeed5;
@@ -351,9 +355,17 @@ const snowReveal={value:0};
 ground.material.onBeforeCompile=shader=>{
   shader.uniforms.snowViewportHeight=snowViewportHeight;
   shader.uniforms.snowReveal=snowReveal;
-  shader.fragmentShader='uniform float snowViewportHeight, snowReveal;\n'+shader.fragmentShader;
+  shader.uniforms.treeFocus=treeFocus;
+  shader.vertexShader='varying vec2 clearingPosition;\n'+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    clearingPosition=position.xy;
+  `);
+  shader.fragmentShader='uniform float snowViewportHeight, snowReveal, treeFocus;\nvarying vec2 clearingPosition;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
     float snowY = gl_FragCoord.y / snowViewportHeight + (1.0 - snowReveal) * 0.31;
+    float clearing = 1.0 - smoothstep(.65, 4.65, length(clearingPosition - vec2(0., -0.6)));
+    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.58,.63,.70), vec3(1.28,1.10,.95), clearing), treeFocus);
     diffuseColor.a *= 1.0 - smoothstep(0.21, 0.29, snowY);
     if (diffuseColor.a < 0.001) discard;
     #include <alphatest_fragment>
@@ -1029,6 +1041,8 @@ renderer.setAnimationLoop(now=>{
   formation=stage===FORMING?Math.min(1,elapsed/9):stage===READY?1:0;
   tree.visible=formation>0;
   photoGallery.update(now);
+  treeFocus.value=THREE.MathUtils.smoothstep(formation,.48,1)*(1-.37*photoSpread.value);
+  treeFill.intensity=5.7*treeFocus.value*(1-photoSpread.value);
   festiveBurst.update(photoSpread.value,seconds,renderer.getPixelRatio());
   baseGlow.visible=stage>=FORMING;
   spiral.visible=stage===FORMING;
@@ -1113,7 +1127,7 @@ renderer.setAnimationLoop(now=>{
   garland.scale.x=spiralDirection;
   garlandGlow.geometry.setDrawRange(0,litSamples);
   garlandBulbs.geometry.setDrawRange(0,Math.ceil(litSamples/bulbSpacing));
-  garlandGlow.material.opacity=.52+.07*Math.sin(seconds*1.5)+.3*photoSpread.value;
+  garlandGlow.material.opacity=.52+.07*Math.sin(seconds*1.5)+.3*photoSpread.value+.12*treeFocus.value*(1-photoSpread.value);
   garlandGlow.material.color.copy(garlandOriginal).lerp(garlandWarm,photoSpread.value);
   silverGarland.material.opacity=.68-.28*photoSpread.value;
   garland.children.forEach((points,index)=>{
@@ -1211,7 +1225,7 @@ renderer.setAnimationLoop(now=>{
     }
   }
   aurora.visible=false;
-  backdrop.update(seconds,landscape);
+  backdrop.update(seconds,landscape,treeFocus.value);
   if(stage>=CIRCLE&&!photoGallery.active)controls.update();
   updateGiftInspection(seconds);
   renderScene();
