@@ -231,6 +231,26 @@ body[data-photo-gallery] #photo-toggle::before { display: none; }
 .paper-note p { color: #39483e; white-space: pre-wrap; overflow-wrap: anywhere; }
 .paper-note small { color: inherit; overflow-wrap: anywhere; }
 .paper-note footer { text-align: right; overflow-wrap: anywhere; }
+
+/* Keep native scrolling while matching the panel or paper underneath. */
+:is(.help-panel, .postcard, #photo-viewer, .paper-note, .postcard-sheet textarea) {
+  --scroll-thumb: color-mix(in srgb, currentColor 38%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+@supports not (scrollbar-width: thin) {
+  :is(.help-panel, .postcard, #photo-viewer, .paper-note, .postcard-sheet textarea)::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  :is(.help-panel, .postcard, #photo-viewer, .paper-note, .postcard-sheet textarea)::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border-radius: 6px;
+  }
+  :is(.help-panel, .postcard, #photo-viewer, .paper-note, .postcard-sheet textarea)::-webkit-scrollbar-button {
+    display: none;
+  }
+}
 .paper-scene {
   left: 0; background: linear-gradient(145deg,#b92a40,#792539);
   transform-origin: right center; transform: rotateY(180deg);
