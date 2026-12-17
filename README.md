@@ -1,33 +1,49 @@
-# 圣诞树
+<h1 align="center">圣诞树</h1>
 
-用手势或键鼠唤醒星尘、抓住落星，再在雪地里画出一棵圣诞树。成树后可以拆礼物、写贺卡，或让树散成星光，查看随粒子旋转的照片。使用 Vite、Three.js 和 MediaPipe 构建。
+<p align="center">抓住一颗星，在雪地里画出一棵圣诞树。</p>
+
+<p align="center">
+  <a href="https://vite.dev/"><img alt="Vite 6" src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&amp;logo=vite&amp;logoColor=white"></a>
+  <a href="https://threejs.org/"><img alt="Three.js" src="https://img.shields.io/badge/Three.js-r170-252A31?style=flat-square&amp;logo=threedotjs"></a>
+  <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker"><img alt="MediaPipe Hands" src="https://img.shields.io/badge/MediaPipe-Hands-087F75?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT LICENSE" src="https://img.shields.io/badge/License-MIT-A07736?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://lin-ki-07.github.io/christmas-tree/"><strong>在线体验 Demo ↗</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://lin-ki-07.github.io/christmas-tree/demo/christmas-tree.mp4">完整演示视频</a>
+</p>
+
+<p align="center">
+  <a href="https://lin-ki-07.github.io/christmas-tree/demo/christmas-tree.mp4">
+    <img src="public/demo/preview.webp" width="800" alt="演示预览：极光下的圣诞树、飘落的礼物与手势互动">
+  </a>
+</p>
+
+用手势或键鼠唤醒星尘，捏住一颗亮星，再用食指画圈召树。树长成后，钢琴会奏起《Jingle Bells》。你可以拆开树下的礼盒、堆雪人，也可以让树散成星光，看看随粒子转动的照片。
+
+## 怎么玩
+
+- **键鼠** · 打开 Demo 后按空格推进，或从 Help 点「下一步」。星空展开后也可以直接点击亮星。成树后点「看照片」「拆礼物」或「写贺卡」。
+- **摄像头** · 连接后，依次比出 1、2、3，握拳聚拢星尘，再张掌展开星空。捏住一颗亮星，等它落地，松开拇指，用食指画圈召树。
+- **双手相册** · 成树后两手各自捏合，再向外拉开。保持捏合并一起横移可转动照片，合拢可聚回树。单手指向照片并捏合可看大图。
+
+Help 里还有召唤圣诞老人、堆雪人和撒雪的操作说明。也可以导入最多 6 张本地照片，或直接在贺卡卡面写祝福、预览立体翻卡并下载 PNG。
+
+摄像头在 HTTPS 或 `localhost` 下可用。手部识别与照片处理都在当前浏览器进行，MediaPipe 模型和 WASM 从网络加载。若浏览器拦截音乐自动播放，点一下页面即可解锁。
 
 ## 本地运行
 
-需要 Node.js 22.12+（已在 Node.js 24 环境构建）。
+需要 Node.js 22.12+。
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-打开终端显示的本地地址，点击摄像头按钮后跟随画面提示。依次比出 1、2、3 并握拳，再张掌展开星空。把指尖移到一颗亮星附近，等它亮起后捏合拇指和食指。星星停稳后松开拇指，用食指画圈召树。再次点击摄像头按钮可断开摄像头。
+运行 `npm run build` 生成静态文件，运行 `npm run preview` 检查构建。在线 Demo 由 GitHub Actions 构建并部署到 GitHub Pages。
 
-在 Help 展开「键鼠演示」，点击「下一步」或按空格模拟当前手势。星空展开后也可以移动鼠标并点击亮星。召树动画约 9 秒，完成后再次按空格或点击「下一步」可落礼物。Help 提供「重新开始」。
+## 许可
 
-打开页面时会加载并尝试播放钢琴配乐。如果浏览器限制有声自动播放，第一次点击页面或按键后会开始。底部音乐按钮可以随时暂停。开场的原创夜景旋律贯穿星尘展开与落地，随画面渐变音区和力度。成树时用一小节钢琴过门引出 138 BPM 的《Jingle Bells》。钢琴采样署名见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
-摄像头需要 localhost 或 HTTPS。视频在浏览器本地处理，不上传或保存；MediaPipe 模型与 WASM 首次加载需要访问 Google Storage 和 jsDelivr。网络失败会显示错误，树体和数字仍可查看。
-
-## 成树后
-
-- 张掌横移可以落礼物，点击树下礼盒可拆开。Help 里还有召唤圣诞老人、堆雪人和撒雪的手势说明。
-- 点击「看照片」，或双手各自捏合拇指和食指后向两侧拉开，可进入相册。双手保持捏合并横移可以转动照片，合拢可以聚树。单手指向照片并捏合可查看大图。
-- 相册也支持鼠标、方向键和触屏。Help 可导入最多 6 张本地照片，导入的照片只留在当前页面。清除本地照片后会恢复冬景模板。
-
-构建：`npm run build`。预览：`npm run preview`。
-
-## 许可与参考
-
-项目自有代码采用 [MIT](LICENSE)。Three.js 和 MediaPipe Tasks Vision 分别遵循 MIT 和 Apache-2.0，手部识别模型通过远程地址加载。仓库内钢琴采样和改编自 Aurora Noël 的极光着色器见 [第三方声明](THIRD_PARTY_NOTICES.md)。
-
+项目代码采用 [MIT](LICENSE)。钢琴采样、极光着色器及其署名见 [第三方声明](THIRD_PARTY_NOTICES.md)。
