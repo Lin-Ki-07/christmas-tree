@@ -176,11 +176,42 @@ body[data-photo-gallery] #photo-toggle::before { display: none; }
   .gift-toolbar:not([hidden]) { gap: 0 8px; }
   .gift-toolbar button + button { padding-inline-start: 8px; }
 }
-.postcard { width: min(560px, 94vw); max-height: 90vh; color: #fff4de; background: #102637; border: 1px solid #a3b8bb; border-radius: 16px; }
-.postcard::backdrop { background: #06111bc9; }
-.postcard label { display: grid; gap: 3px; margin: 8px 0; }
-.postcard input, .postcard textarea, .postcard select { font: inherit; color: inherit; background: #081b29; border: 1px solid #7c9aa5; border-radius: 6px; padding: 6px; }
-.postcard canvas { width: auto; height: auto; max-width: 100%; max-height: 440px; margin: 12px auto; }
+.postcard {
+  --card-serif: "Kaiti SC", STKaiti, KaiTi, "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
+  width: min(580px, 96vw); max-height: 94dvh; padding: 12px 7px;
+  color: #f1e5cf; background: transparent; border: 0;
+}
+.postcard::backdrop { background: #07090bd9; }
+.postcard-title {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.postcard-sheet {
+  position: relative; width: min(100%, 380px, 48dvh); aspect-ratio: 3 / 4;
+  margin: 0 auto 14px; color: #40372e; container-type: inline-size;
+  box-shadow: 0 15px 45px #0007;
+}
+.postcard-sheet[data-style="green"] { color: #eff3df; }
+.postcard-sheet[data-style="scene"] { width: 100%; aspect-ratio: 3 / 2; color: #fff1d5; }
+.postcard-sheet canvas { width: 100%; height: 100%; }
+.postcard-sheet :is(input, textarea) {
+  position: absolute; left: 14%; width: 72%; padding: 0;
+  color: inherit; font: 400 clamp(12px, 3.65cqi, 15px)/1.43 var(--card-serif);
+  background: transparent; border: 0; outline: none;
+}
+.postcard-sheet :is(input, textarea)::placeholder { color: currentColor; opacity: .68; }
+.postcard-sheet :is(input, textarea):hover { box-shadow: 0 1px currentColor; }
+.postcard-sheet :is(input, textarea):focus { box-shadow: 0 1px currentColor; }
+.postcard-sheet [name="recipient"] { top: 64%; height: 5.5%; }
+.postcard-sheet [name="message"] { top: 70.2%; height: 18.3%; font-size: clamp(13px, 4.4cqi, 18px); resize: none; overflow-wrap: anywhere; }
+.postcard-sheet [name="sender"] { top: 90%; height: 5.5%; text-align: right; }
+.postcard-sheet[data-style="scene"] :is(input, textarea) { left: 6.9%; width: 46.1%; }
+.postcard-sheet[data-style="scene"] [name="recipient"] { top: 27%; height: 9%; }
+.postcard-sheet[data-style="scene"] [name="message"] { top: 38.5%; height: 42%; font-size: clamp(13px, 3.7cqi, 20px); }
+.postcard-sheet[data-style="scene"] [name="sender"] { top: 84%; height: 10%; }
+.postcard-actions { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; }
+.postcard-actions :is(button,select) { min-height: 34px; padding: 3px 0; font: inherit; color: inherit; background: transparent; border: 0; border-radius: 0; }
+.postcard-actions button:hover:not(:disabled) { background: transparent; text-decoration: underline; text-underline-offset: 4px; }
+.postcard-actions select option { color: #28231b; background: #f4ebd9; }
 .paper-stage { perspective: 1050px; padding: 38px 3% 20px; }
 .paper-book {
   position: relative; aspect-ratio: 1.52; width: 100%;
@@ -217,6 +248,20 @@ body[data-photo-gallery] #photo-toggle::before { display: none; }
 .paper-cover:hover:not(:disabled) { background: #a92e43; }
 .paper-cover span { font: italic clamp(16px,4vw,37px)/1.02 Georgia,serif; }
 .popup-card.is-open .paper-cover { transform: translateZ(1px) rotateY(-180deg); pointer-events: none; }
+.postcard .paper-book { aspect-ratio: 1.5; }
+.postcard [data-style="scene"] .paper-book { aspect-ratio: 3; }
+.postcard .paper-cover:has(img) { display: block; padding: 0; border: 0; background: transparent; }
+.postcard .paper-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.postcard .paper-note { font-family: var(--card-serif); color: #563829; }
+.postcard .paper-note p { color: inherit; }
+.postcard [data-style="red"] .paper-scene { background: #a52c39; }
+.postcard [data-style="green"] .paper-scene { background: #183d32; box-shadow: inset 0 0 0 1px #bb9a5e, inset 0 0 0 6px #183d32, inset 0 0 0 7px #8b764b; }
+.postcard [data-style="green"] .paper-note { background: #e7eadb; color: #244438; }
+.postcard [data-style="green"] .paper-pine { background-color: #477760; }
+.postcard [data-style="scene"] .paper-scene { background: linear-gradient(#121d30 5%,#1c484a 65%,#637782); }
+.postcard [data-style="scene"] .paper-note { background: #1c293a; color: #f4e6c9; }
+.postcard [data-style="scene"] .paper-snow { background: #c4dbe2; }
+.postcard [data-style="scene"] .paper-star { color: #e2edf6; }
 .paper-pine, .paper-gift, .paper-star, .paper-snow {
   position: absolute; transform: rotateX(-85deg) scaleY(.18); transform-origin: bottom;
   transition: transform .68s cubic-bezier(.21,.76,.28,1) .13s;
